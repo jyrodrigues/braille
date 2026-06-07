@@ -1,4 +1,9 @@
 {
+  "effortLevel": "xhigh",
+  "autoMemoryEnabled": false,
+  "env": {
+    "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN": "1"
+  },
   "hooks": {
     "PostToolUse": [
       {
