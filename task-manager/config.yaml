@@ -1,0 +1,172 @@
+# tm CLI configuration
+# See: https://github.com/joserodrigues/task-manager
+
+project-id: 403b46da-3572-49b0-9c2c-8bf4c69e1d51
+domains:
+    domain-knowledge: domain-knowledge/domain-knowledge.md
+    research: domain-knowledge/research.md
+    task-creation: domain-knowledge/task-creation.md
+
+# theme: dark
+
+# max-depth — maximum nesting depth of tasks.
+# Counts the project task as level 1, so the default (3) allows
+# project -> phase -> leaf. Creating a child under a task already
+# at max-depth is rejected with a guide-style error.
+#
+# max-depth: 3
+
+# id-server — URL of a centralized ID generation server.
+# When set, tm fetches unique task IDs from this server instead of
+# generating them locally. Can also be set via the TM_ID_SERVER
+# environment variable (which overrides this config value).
+#
+# id-server-port — port for `pm` to listen on.
+# Defaults to 8080 when not set. Can also be set via TM_ID_SERVER_PORT.
+#
+# id-server: "http://id.example.com"
+# id-server-port: 8080
+
+# git — control auto-commit behavior, commit message format, and auto-branching.
+# auto-commit: when true (default), every tm/pm mutation is auto-committed to git.
+# commit-subject: Go template for the one-line commit subject.
+# commit-body: Go template for the commit body (a blank line then this text).
+#   Only the completion summary populates {{.Summary}}, so only `done` commits
+#   get a body; every other command produces a subject-only commit.
+#
+# Templates use Go's text/template syntax: https://pkg.go.dev/text/template
+#
+# Available template variables:
+#   {{.Subcommand}} — command name (create, claim, done, drop, update, blocker, init)
+#   {{.ID}}         — task ID (empty for non-task commands)
+#   {{.Title}}      — task title (the subject descriptor for every command)
+#   {{.Summary}}    — completion summary (set only on done; used by commit-body)
+#   {{.State}}      — task state (backlog, ready, in-progress, done, dropped)
+#   {{.Priority}}   — numeric priority
+#   {{.Files}}      — file paths (space-separated)
+#   {{.Domains}}    — domain names (space-separated)
+#
+# Available functions:
+#   join      — join a list: {{join .Files ","}}
+#   quote     — quote a string: {{quote .Title}}
+#   trimZeros — strip leading zeros from an id: {{trimZeros .ID}}
+#   printf    — Go fmt.Sprintf, e.g. right-pad: {{printf "%-7s" .Subcommand}}
+#
+# auto-branch: when true, claiming a task creates/switches to a task branch (opt-in, default false).
+# branch-format: Go template for the branch name. Supports the same template
+# variables as commit-subject (above). The rendered value is kebab-cased into a
+# valid git branch name: lowercased, with non-alphanumeric runs collapsed to single
+# hyphens. The default produces <id>-<slug>, e.g. 01123-add-auth.
+#
+# git:
+#   auto-commit: true
+#   commit-subject: '{{printf "%5s" (trimZeros .ID)}} {{printf "%-7s" .Subcommand}} -- {{.Title}}'
+#   commit-body: "{{.Summary}}"
+#   auto-branch: false
+#   branch-format: "{{.ID}}-{{.Title}}"
+
+# taskAppend — run commands when displaying a task and append output.
+# Each entry has a name, a command template, and an optional timeout.
+#
+# Templates use Go's text/template syntax: https://pkg.go.dev/text/template
+#
+# Available template variables:
+#   {{.ID}}       — task ID
+#   {{.Title}}    — task title
+#   {{.State}}    — task state (backlog, ready, in-progress, done, dropped)
+#   {{.Priority}} — numeric priority
+#   {{.Files}}    — file paths (space-separated, e.g. "fileA fileB")
+#   {{.Domains}}  — domain names (space-separated)
+#
+# Available functions:
+#   join      — join a list: {{join .Files ","}}
+#   quote     — quote a string: {{quote .Title}}
+#   trimZeros — strip leading zeros from an id: {{trimZeros .ID}}
+#
+# taskAppend:
+#   - name: Export
+#     command: "literate-export {{.Files}}"
+#     timeout: 10s
+#   - name: Lint
+#     command: "golangci-lint run {{.Files}}"
+#     timeout: 15s
+
+# taskGuards — named guard commands that must pass before a task is marked done.
+# A task references guards by name (tm create --guard, tm update --guard); each
+# referenced guard runs when that task transitions to done — directly or via
+# cascade — and a non-zero exit (or timeout) blocks completion. Guards run from
+# the completing task upward through any cascade-completing ancestors, fail-fast.
+#
+# Templates use Go's text/template syntax: https://pkg.go.dev/text/template
+#
+# Same template variables as taskAppend (above): {{.ID}}, {{.Title}}, {{.State}},
+# {{.Priority}}, {{.Files}}, {{.Domains}}.
+#
+# Available functions:
+#   join      — join a list: {{join .Files ","}}
+#   quote     — quote a string: {{quote .Title}}
+#   trimZeros — strip leading zeros from an id: {{trimZeros .ID}}
+#
+# timeout defaults to 5m when omitted (test suites often need more than 10s).
+#
+# taskGuards:
+#   - name: Test
+#     command: "go test ./..."
+#     timeout: 5m
+#   - name: Lint
+#     command: "golangci-lint run {{.Files}}"
+#     timeout: 1m
+
+# keybindings — TUI keyboard shortcuts.
+# Customize any binding by uncommenting and editing.
+#
+# keybindings:
+#     navigation:
+#         move-up: [up, k, ctrl+p, shift+tab]
+#         move-down: [down, j, ctrl+n, tab]
+#         half-page-down: [ctrl+d]
+#         half-page-up: [ctrl+u]
+#         page-down: [ctrl+f]
+#         page-up: [ctrl+b]
+#         scroll-down: [ctrl+e]
+#         scroll-up: [ctrl+y]
+#         top: [g]
+#         bottom: [G]
+#         select: [enter]
+#         back: [q, esc, ctrl+o, '-', backspace]
+#         quit: [ctrl+c]
+#         help: ['?']
+#         claim: [c]
+#         done: [d]
+#         drop: [x]
+#         backlog: [b]
+#         ready: [r]
+#         new: [n]
+#         filter: [f]
+#         clear-filter: [F]
+#         sort: [s]
+#         view: [v]
+#         search: [/]
+#         toggle-fold: [z]
+#         next-sibling: [l, right]
+#         prev-sibling: [h, left]
+#         parent: [u]
+#     detail:
+#         toggle-body: [b]
+#         toggle-full: [f]
+#         edit: [e]
+#         edit-body: [E]
+#         create-child: [n]
+#         next-child: [tab, ctrl+n]
+#         prev-child: [shift+tab, ctrl+p]
+#     form:
+#         next: [tab, down, ctrl+n]
+#         prev: [shift+tab, up, ctrl+p]
+#         submit: [enter]
+#         cancel: [esc, ctrl+o]
+#     filter:
+#         left: [left, h]
+#         right: [right, l]
+#         move-up: [up, k]
+#         move-down: [down, j]
+#         toggle: [' ']
