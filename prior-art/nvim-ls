@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+OUTPUT_JSON=false
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --json) OUTPUT_JSON=true; shift ;;
+        *) echo "Usage: $0 [--json]" >&2; exit 1 ;;
+    esac
+done
+
+get_instance_info() {
+    local socket="$1"
+    local info
+    info=$(nvim11.5 --clean --headless --server "$socket" --remote-expr \
+        'json_encode({"pid": getpid(), "argv": v:argv, "pwd": environ()["PWD"], "cwd": getcwd(), "visible": map(getwininfo(), {_, w -> {"file": bufname(w.bufnr), "line": w.topline}})})' 2>/dev/null) || return 1
+    echo "$info"
+}
+
+instances=()
+
+# The following `fd` is fragile. I found via `:echo v:servername` that
+# nvim instantiates its sockets inside `/var/folders/.../nvim.<home-basename>/.../`
+# See an alternative method at the end of this file.
+#
+# "Find type directories "nvim.<home-basename>" inside /var/folders then cross-pipe to find type socket files"
+nvim_sockets=$(fd -t d "^nvim\.$(basename $HOME)$" /var/folders -x fd -t s . {})
+
+for socket in $nvim_sockets; do
+    [[ -S "$socket" ]] || continue
+
+    info=$(get_instance_info "$socket") || continue
+
+    instances+=("{\"socket\": \"$socket\", \"info\": $info}")
+done
+
+if [[ ${#instances[@]} -eq 0 ]]; then
+    if $OUTPUT_JSON; then
+        echo "[]"
+    else
+        echo "No nvim instances found in $SOCKETS_DIR"
+    fi
+    exit 0
+fi
+
+json_output="[$(IFS=,; echo "${instances[*]}")]"
+
+if $OUTPUT_JSON; then
+    echo "$json_output" | jq .
+else
+    echo "========================= Nvim Instances =========================="
+    echo ""
+    echo "$json_output" | jq -r '
+        sort_by(.info.pwd) |
+        (any(.[]; .info.pwd != .info.cwd)) as $show_both |
+        if $show_both then
+            ["PWD", "CWD", "VISIBLE FILES", "SOCKET"],
+            (.[] | [
+                .info.pwd,
+                .info.cwd,
+                (.info.visible | map(.file | if . == "" then "_" else split("/") | .[-1] end) | join("  ")),
+                (.socket | split("/") | .[-1])
+            ])
+        else
+            ["PWD/CWD", "VISIBLE FILES", "SOCKET"],
+            (.[] | [
+                .info.cwd,
+                (.info.visible | map(.file | if . == "" then "_" else split("/") | .[-1] end) | join("  ")),
+                (.socket | split("/") | .[-1])
+            ])
+        end | @tsv
+    ' | sed "s|$HOME|~|g" | column -t -s $'\t'
+fi
+
+
+# Alternative to the `fd` command to find neovim sockets automatically.
+#
+# The alternative would be to alias nvim by adding `--listen` flag and choosing
+# the sockets folder yourself (and then finding instances by looking in there):
+#
+# # @ ~/.zshrc
+#
+# export NVIM_SOCKETS_FOLDER="$HOME/.nvim-sockets"
+# editor() {
+#     local sockets_dir="${NVIM_SOCKETS_FOLDER:-$HOME/.nvim-sockets}"
+#     local socket=$sockets_dir/nvim11.5-$$.sock
+#     nvim --listen "$socket" "$@"
+# }
+#
+# # @ nvim-instances (this script)
+#
+# SOCKETS_DIR="${NVIM_SOCKETS_FOLDER:-$HOME/.nvim-sockets}"
