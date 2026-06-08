@@ -6,6 +6,8 @@ priority: 2
 parent: "00003"
 blocked-by:
     - "00007"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/init.lua
     - plugin/lua/braille/config.lua
@@ -18,6 +20,11 @@ history:
       commit: 30bff4f
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.246767197-03:00
+      commit: a31a858
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Foundation of the Lua plugin. Read PROTOCOL.md first (Lua dispatch contract, tool catalog, path confinement, error/warning taxonomy). Subsequent plugin tasks (handlers, highlight/select, reload, register, toggle UI) build on this.
