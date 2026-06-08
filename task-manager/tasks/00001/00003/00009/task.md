@@ -6,6 +6,8 @@ priority: 1
 parent: "00003"
 blocked-by:
     - "00008"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/tools_nav.lua
     - plugin/lua/braille/tools.lua
@@ -15,6 +17,11 @@ history:
       commit: 4bf308c
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.307128674-03:00
+      commit: f16f260
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the `open` and `goto` tool handlers per PROTOCOL.md, registered into the `tools.lua` registry from B1. Reuse `buffers.lua` and `paths.lua`.
