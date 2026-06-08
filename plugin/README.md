@@ -14,8 +14,11 @@ the `:Braille` handoff + daemon auto-start, the `:BrailleTools` toggle UI, and t
 - `:Braille` — make this instance the sole active one. Health-checks the daemon, spawns it
   detached if down, then `POST /register {servername, cwd}`. Prints "now controlling" or
   "switched (revoked: …)" based on the `previous` field.
-- `:BrailleTools` — toggle UI to enable/disable individual tools. `get_state` is
-  `lockable=false` and cannot be disabled.
+- `:BrailleTools` — floating panel listing every tool with its `[x]`/`[ ]` enabled mark
+  and a one-line description. `<CR>`/`<Space>` toggles the tool under the cursor (driving
+  the live manifest, so the server/MCP see it immediately); `q`/`<Esc>` closes. `get_state`
+  is `lockable=false` and cannot be disabled. Toggles are in-memory for the session — they
+  last until NeoVim restarts, after which initial states come from `setup({ tools = {…} })`.
 
 ## Layout
 

@@ -43,6 +43,13 @@ function M.clear_root()
   active_root = nil
 end
 
+-- True iff this NeoVim has registered as the active instance (`:Braille` ran).
+-- Used by the :BrailleTools status line. Distinct from `get_root`, which always
+-- resolves to *some* root (cwd fallback) even before registration.
+function M.is_active()
+  return active_root ~= nil and active_root ~= ''
+end
+
 -- Merge user options, store config, and apply initial tool-enable overrides.
 -- Concrete handlers and the :Braille / :BrailleTools UI are wired by later tasks.
 function M.setup(opts)
