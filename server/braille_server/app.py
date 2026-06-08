@@ -6,8 +6,16 @@ through pynvim (`NvimClient`). It owns no tool logic — the plugin's Lua side d
 
 The endpoint logic lives in plain `handle_*` functions that take `(state, nvim, body)`
 and return `(status, payload)`, so they're unit-testable with a fake nvim client and no
-sockets. `create_server()` wraps them in a `ThreadingHTTPServer` for `daemon.py` (the
-lifecycle owner) to serve.
+sockets. `create_server()` wraps them in a single-threaded `HTTPServer` for `daemon.py`
+(the lifecycle owner) to serve.
+
+Requests are served on **one** thread on purpose: `daemon.run()` calls `serve_forever()`
+on the *main* thread, and pynvim's asyncio event loop installs signal handlers on connect
+(`set_wakeup_fd`), which only works on the main thread of the main interpreter. A
+`ThreadingHTTPServer` would run each handler — and thus each `pynvim.attach` — on a worker
+thread, where the attach raises and every `/tools`/`/call` reports disconnected. Serializing
+on the main thread is also correct for a single shared nvim socket (concurrent `exec_lua`
+on one socket is itself unsafe).
 
 Error discipline (PROTOCOL.md §4, §5.3): expected conditions never 500. No active
 instance → `no_active_instance` envelope; a dead socket → clear the slot and report the
@@ -19,7 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Dict, Tuple
 from urllib.parse import urlparse
 
@@ -208,10 +216,12 @@ def create_server(
     *,
     host: str = "127.0.0.1",
     port: int = 8801,
-) -> ThreadingHTTPServer:
-    """Build (but don't start) the threading HTTP server bound to `host:port`.
+) -> HTTPServer:
+    """Build (but don't start) the single-threaded HTTP server bound to `host:port`.
 
     `daemon.py` owns starting it (`serve_forever`) and the idle-timeout loop that reads
-    `state.idle_seconds()`.
+    `state.idle_seconds()`. It is deliberately *not* a `ThreadingHTTPServer`: handlers run
+    on the `serve_forever` (main) thread so pynvim's `attach` succeeds — see the module
+    docstring.
     """
-    return ThreadingHTTPServer((host, port), make_handler(state, nvim))
+    return HTTPServer((host, port), make_handler(state, nvim))

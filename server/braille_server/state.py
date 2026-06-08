@@ -6,8 +6,10 @@ last reached — and nothing else. It has no knowledge of HTTP or pynvim; `app.p
 it and `daemon.py` (the lifecycle owner) reads `idle_seconds()` to decide when to
 self-terminate.
 
-All access is guarded by a lock because the HTTP layer serves requests on a thread pool
-(`ThreadingHTTPServer`), so `/register` and `/call` can land concurrently.
+All access is guarded by a lock because two threads touch this state concurrently: the
+request-handling thread (the single-threaded `HTTPServer`'s `serve_forever` thread, which
+runs `/register`/`/call`/…) and `daemon.py`'s background idle-watch thread, which reads
+`active`/`idle_seconds()` to decide when to self-terminate.
 """
 
 from __future__ import annotations

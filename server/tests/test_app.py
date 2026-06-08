@@ -6,11 +6,13 @@ Three layers:
 1. **Handler unit tests** drive `handle_*` directly with a `FakeNvim` (a stand-in for
    `NvimClient` whose `exec_lua` is scripted) and a real `ServerState`. They cover every
    documented envelope of PROTOCOL.md §4–§5 without a socket.
-2. **HTTP round-trip** starts the real `ThreadingHTTPServer` on an ephemeral port and hits
-   it with `urllib`, asserting status codes, JSON shapes, 404s, and the bad-JSON 400.
+2. **HTTP round-trip** starts the real `HTTPServer` on an ephemeral port and hits it with
+   `urllib`, asserting status codes, JSON shapes, 404s, and the bad-JSON 400.
 3. **Live nvim** (skipped until the plugin's `rpc.lua` exists) starts a headless nvim with
    the plugin on `runtimepath`, registers it, and asserts `/tools` returns the real
-   manifest and `/call get_state` returns `ok:true`.
+   manifest and `/call get_state` returns `ok:true`. One case drives a REAL pynvim attach
+   *through* the running server's `serve_forever` thread, so a regression back to a
+   `ThreadingHTTPServer` (attach on a worker thread → `set_wakeup_fd` failure) is caught.
 
 Run: `uv run pytest` from `server/`.
 """
@@ -248,7 +250,7 @@ def test_call_non_dict_plugin_result_becomes_internal_error():
     assert payload["error"] == "internal_error"  # guarded, never a 500
 
 
-# ── HTTP round-trip over the real ThreadingHTTPServer ─────────────────────────────
+# ── HTTP round-trip over the real HTTPServer ──────────────────────────────────────
 
 
 @pytest.fixture
@@ -423,6 +425,137 @@ def test_live_nvim_manifest_and_get_state(tmp_path):
             assert env["result"]["root"] == cwd
         finally:
             client.close_all()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
+# The regression test below runs a real server in a *fresh subprocess* and POSTs to it
+# from a side thread while `serve_forever()` owns the subprocess's main thread. This is the
+# only faithful in-repo reproduction of the ThreadingHTTPServer bug, because of how pynvim
+# decides whether to install signal handlers:
+#
+#   * pynvim binds `main_thread = threading.current_thread()` at *import time* (module
+#     level in pynvim/msgpack_rpc/event_loop/base.py) and, on every blocking request, runs
+#     `_setup_signals()` (→ asyncio `add_signal_handler` → `set_wakeup_fd`) iff the current
+#     thread *is* that bound `main_thread`. `set_wakeup_fd` only works on the real main
+#     thread of the interpreter.
+#   * With the single-threaded `HTTPServer`, `serve_forever()` is on the main thread, so the
+#     first `/call` imports+attaches pynvim there: `main_thread` is the real main thread,
+#     the signal setup runs there, and it succeeds.
+#   * With a `ThreadingHTTPServer`, the first `/call` runs on a worker thread, so pynvim is
+#     first imported (and `main_thread` bound) on that worker; the guard then passes on it,
+#     `set_wakeup_fd` runs off the real main thread, and it raises → `NvimUnreachable` →
+#     the slot is cleared and every call reports `no_active_instance` / `connected:false`.
+#
+# Crucially this only reproduces when pynvim is *first* imported on a non-main thread, so
+# the helper must NOT import pynvim on its main thread — it waits for nvim with a raw
+# AF_UNIX connect. (An in-process test can't work: pytest has already imported pynvim on
+# its main thread via the live test above, which permanently masks the bug.)
+_SERVE_HELPER = '''
+import sys, os, json, time, threading, socket as sk
+import urllib.request
+
+sock, cwd = sys.argv[1], sys.argv[2]
+
+# Wait for nvim WITHOUT importing pynvim on this (main) thread — see the test's comment.
+deadline = time.time() + 10
+while time.time() < deadline:
+    if os.path.exists(sock):
+        try:
+            c = sk.socket(sk.AF_UNIX); c.settimeout(0.5); c.connect(sock); c.close()
+            break
+        except OSError:
+            pass
+    time.sleep(0.1)
+time.sleep(0.3)
+
+from braille_server.state import ServerState
+from braille_server.nvim_client import NvimClient
+from braille_server.app import create_server
+
+state = ServerState(); state.register(sock, cwd)
+nvim = NvimClient()
+server = create_server(state, nvim, host="127.0.0.1", port=0)
+host, port = server.server_address
+base = "http://%s:%d" % (host, port)
+out = {}
+
+def client():
+    try:
+        req = urllib.request.Request(
+            base + "/call",
+            data=json.dumps({"tool": "get_state", "args": {}}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=8) as r:
+            out["call"] = json.loads(r.read())
+        with urllib.request.urlopen(base + "/tools", timeout=8) as r:
+            out["tools"] = json.loads(r.read())
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = repr(exc)
+    finally:
+        server.shutdown()  # ends serve_forever() on the main thread below
+
+threading.Thread(target=client, daemon=True).start()
+server.serve_forever()  # main thread → first pynvim import+attach happens here
+nvim.close_all(); server.server_close()
+print(json.dumps(out))
+'''
+
+
+@pytest.mark.skipif(
+    not PLUGIN_READY,
+    reason="plugin/lua/braille/rpc.lua not present yet — run once the plugin is built",
+)
+def test_real_attach_through_serve_forever_thread(tmp_path):
+    """Regression guard for the ThreadingHTTPServer bug, exercised over the real wire.
+
+    Runs the server in a subprocess and POSTs `/call` + `/tools` to it from a side thread
+    while `serve_forever()` holds the subprocess main thread (see `_SERVE_HELPER` and the
+    long comment above for why a subprocess + raw-socket wait are required). With the
+    single-threaded `HTTPServer` both come back connected/ok; revert `create_server` to a
+    `ThreadingHTTPServer` and the worker-thread attach raises `set_wakeup_fd`, flipping
+    these to `no_active_instance` / `connected:false` — which fails this test.
+    """
+    pytest.importorskip("pynvim")
+    import subprocess
+    import sys
+
+    socket = str(tmp_path / "nvim.sock")
+    cwd = str(tmp_path)
+    helper = tmp_path / "serve_helper.py"
+    helper.write_text(_SERVE_HELPER)
+
+    proc = subprocess.Popen(
+        [
+            "nvim",
+            "--headless",
+            "--listen",
+            socket,
+            "--cmd",
+            f"set rtp+={PLUGIN_DIR}",
+            "-c",
+            "lua require('braille').setup({})",
+        ],
+        cwd=cwd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        result = subprocess.run(
+            [sys.executable, str(helper), socket, cwd],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert result.returncode == 0, f"serve helper crashed:\n{result.stderr}"
+        out = json.loads(result.stdout.strip().splitlines()[-1])
+        assert "error" not in out, out.get("error")
+        # Both would be no_active_instance / connected:false under a ThreadingHTTPServer.
+        assert out["call"]["ok"] is True, out["call"]
+        assert out["call"]["result"]["root"] == cwd
+        assert out["tools"]["connected"] is True
+        assert any(t["name"] == "get_state" for t in out["tools"]["tools"])
     finally:
         proc.terminate()
         proc.wait(timeout=5)

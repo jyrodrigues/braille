@@ -84,13 +84,16 @@ mcp() {
 }
 
 # Extract a value from a JSON object on stdin by dotted path (list indices supported).
+# NB: pass the program via `python3 -c` (not `python3 - <<HEREDOC`): with `-` the
+# interpreter reads its *program* from stdin, which the heredoc then shadows, leaving
+# `json.load(sys.stdin)` an empty stream. Using -c keeps stdin bound to the piped JSON.
 jget() {
-  python3 - "$1" <<'PY'
+  python3 -c '
 import sys, json
 data = json.load(sys.stdin)
 cur, path = data, sys.argv[1]
 if path:
-    for seg in path.split('.'):
+    for seg in path.split("."):
         if isinstance(cur, list):
             try: cur = cur[int(seg)]
             except (ValueError, IndexError): cur = None
@@ -100,8 +103,8 @@ if path:
             cur = None
         if cur is None:
             break
-print('' if cur is None else (json.dumps(cur) if isinstance(cur, (dict, list)) else cur))
-PY
+print("" if cur is None else (json.dumps(cur) if isinstance(cur, (dict, list)) else cur))
+' "$1"
 }
 
 # Space-separated tool names from a list-tools JSON line on stdin.

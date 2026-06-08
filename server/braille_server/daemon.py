@@ -37,7 +37,7 @@ import signal
 import sys
 import threading
 import urllib.request
-from http.server import ThreadingHTTPServer
+from http.server import HTTPServer
 from pathlib import Path
 from typing import List, Optional
 
@@ -240,7 +240,7 @@ def _should_self_terminate(state: ServerState, idle_timeout: float) -> bool:
 
 def _idle_watch(
     state: ServerState,
-    server: ThreadingHTTPServer,
+    server: HTTPServer,
     stop: threading.Event,
     idle_timeout: float,
 ) -> None:
@@ -255,7 +255,7 @@ def _idle_watch(
             return
 
 
-def _install_signal_handlers(server: ThreadingHTTPServer) -> None:
+def _install_signal_handlers(server: HTTPServer) -> None:
     """Shut down cleanly on SIGTERM/SIGINT. No-op when not on the main thread (tests)."""
 
     def handler(signum, frame):  # noqa: ANN001
@@ -273,7 +273,7 @@ def _install_signal_handlers(server: ThreadingHTTPServer) -> None:
 
 
 def run(
-    server: ThreadingHTTPServer,
+    server: HTTPServer,
     state: ServerState,
     nvim: NvimClient,
     *,
