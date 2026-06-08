@@ -6,6 +6,8 @@ priority: 0
 parent: "00006"
 blocked-by:
     - "00017"
+domains:
+    - braille-architecture
 files:
     - README.md
     - plugin/README.md
@@ -14,6 +16,11 @@ history:
       commit: cb18b95
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:24.081090714-03:00
+      commit: 3f3e5fb
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Finalize user-facing docs once the system is proven (depends on the integration task). Read PROTOCOL.md and TESTING.md.
