@@ -1,7 +1,7 @@
 ---
 id: "00017"
 title: End-to-end integration harness + manual test guide (TESTING.md)
-state: in-progress
+state: done
 priority: 2
 parent: "00006"
 blocked-by:
@@ -45,6 +45,15 @@ history:
       change:
         - claimed
       editor: 19e31129-49cd-47c0-a6c4-1ae63c40ee02
+    - at: 2026-06-07T23:44:34.056370553-03:00
+      commit: de351be
+      change:
+        - state:done
+      editor: 19e31129-49cd-47c0-a6c4-1ae63c40ee02
+completion-summary: |-
+    E2E integration harness + TESTING.md complete. test/e2e.sh and fake_mcp_client.py were authored by prior cycles on this task (787d904, c7afe3f) and the wiring was fixed by blocker 00019 (HTTPServer/main-thread pynvim). This cycle: re-ran test/e2e.sh and confirmed it goes green end-to-end — 46 passed, 0 failed, exit 0 — covering Phase A (auto-start + every tool through the real fake_mcp_client->braille-mcp->HTTP->braille-server->pynvim->nvim path: list/toggle, get_state, open/goto with selection_exceeds_window, multi-block select, <C-l> clear, reload edit_conflict+force, no_active_instance, server_unreachable), Phase B (idle self-termination at --idle-timeout 2), Phase C (single-active: 2nd :Braille revokes 1st and retargets /tools+/call).
+
+    Wrote TESTING.md: an automated-harness section (what e2e proves, uv-sync prereqs, run + expected SUMMARY) and a manual runbook for the real VM setup — lazy.nvim/packer install snippet pointing at plugin/ with setup(), making braille-server runnable via uv, opening nvim AT THE PROJECT ROOT and running :Braille (with the two exact confirmation messages), VM-side MCP registration via 'claude mcp add' with BRAILLE_HOST=<host gateway IP from 'ip route'> / BRAILLE_PORT=8801 plus a curl /health reachability check, a 5-step scripted happy-path walkthrough (orient/open/goto/select two blocks+<C-l>/write-real-file-in-mount-then-focus), and a failure-drill table quoting the EXACT Claude-facing prose from mcp/braille_mcp/server.py for server_unreachable, no_active_instance, tool_disabled, edit_conflict, plus bonus path_escape and the selection_exceeds_window warning, each with the human-side effect. Closes with a real-setup<->harness mapping table. DIVERGENCE: added path_escape + selection_exceeds_window drills beyond the four the body named, since acceptance asks the runbook cover 'every failure drill'; daemon-down drill documents the real pidfile path ~/.cache/braille/braille-server-8801.pid.
 ---
 Wire all three components together and prove the whole flow on this single host (the VM boundary is stood in with localhost; document how it maps to the real VM). Read PROTOCOL.md and all component tasks.
 
