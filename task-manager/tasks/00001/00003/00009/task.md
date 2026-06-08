@@ -1,7 +1,7 @@
 ---
 id: "00009"
 title: 'Plugin handlers: open + goto (navigation/viewport)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00003"
 blocked-by:
@@ -23,6 +23,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:33:04.125906536-03:00
+      commit: 2119ed3
+      change:
+        - claimed
+      editor: f20a5277-ed6d-471d-99bc-07d4a108ce7f
 ---
 Implement the `open` and `goto` tool handlers per PROTOCOL.md, registered into the `tools.lua` registry from B1. Reuse `buffers.lua` and `paths.lua`.
 
