@@ -1,7 +1,7 @@
 ---
 id: "00010"
 title: 'Plugin handlers: highlight (flash), select (extmark), clear, passive C-l clear'
-state: ready
+state: in-progress
 priority: 1
 parent: "00003"
 blocked-by:
@@ -23,6 +23,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:37:37.002195053-03:00
+      commit: 3b53b59
+      change:
+        - claimed
+      editor: b60c3510-339e-49b2-8208-567fa1916a67
 ---
 Implement the highlighting/selection handlers per PROTOCOL.md. All multi-range; both single and multi block use EXTMARKS (never real visual mode). Register into the tools registry.
 
