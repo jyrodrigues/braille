@@ -1,0 +1,58 @@
+-- braille — plugin entry point.
+--
+-- Wires the modules together, exposes `setup`, and owns the "active root": the
+-- canonical absolute cwd of the registered NeoVim instance. The register task
+-- (`:Braille`) calls `set_root(getcwd())`; until then `get_root()` falls back to
+-- the process cwd so `get_state` and path confinement work in tests and ad-hoc use.
+--
+-- See PROTOCOL.md §7 (path confinement) and the braille-architecture domain doc.
+
+local config = require('braille.config')
+
+local M = {}
+
+-- The active root, set by the register task. nil means "not registered yet".
+local active_root = nil
+
+-- Resolve `path` to a canonical absolute path (symlinks resolved), per §7 step 1.
+-- Falls back to the input if it cannot be canonicalized (e.g. does not exist).
+local function canonical(path)
+  if not path or path == '' then
+    return path
+  end
+  return (vim.loop.fs_realpath(path)) or path
+end
+
+-- Record the active instance's root. Called by the register task on `:Braille`.
+function M.set_root(path)
+  active_root = canonical(path)
+  return active_root
+end
+
+-- The active root, canonicalized. Falls back to the process cwd when unregistered
+-- so tools remain usable before `:Braille` (and in headless tests).
+function M.get_root()
+  if active_root and active_root ~= '' then
+    return active_root
+  end
+  return canonical(vim.fn.getcwd())
+end
+
+-- Forget the active root (used by deregister/VimLeave in a later task).
+function M.clear_root()
+  active_root = nil
+end
+
+-- Merge user options, store config, and apply initial tool-enable overrides.
+-- Concrete handlers and the :Braille / :BrailleTools UI are wired by later tasks.
+function M.setup(opts)
+  local options = config.setup(opts)
+  -- Apply any initial tool-enable overrides from setup({ tools = { ... } }).
+  require('braille.tools').apply_config(options.tools)
+  return M
+end
+
+-- Convenience handles to the submodules.
+M.config = config
+
+return M
