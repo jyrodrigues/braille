@@ -2,7 +2,7 @@
 id: "00006"
 title: Integration testing & docs
 description: End-to-end test harness, manual test guide, install/usage/security docs.
-state: in-progress
+state: ready
 priority: 1
 parent: "00001"
 history:
