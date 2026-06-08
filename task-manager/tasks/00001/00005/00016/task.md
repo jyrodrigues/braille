@@ -6,6 +6,8 @@ priority: 2
 parent: "00005"
 blocked-by:
     - "00007"
+domains:
+    - braille-architecture
 files:
     - mcp/braille_mcp/__init__.py
     - mcp/braille_mcp/server.py
@@ -16,6 +18,11 @@ history:
       commit: e4f637f
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.893038486-03:00
+      commit: fcde939
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the in-VM MCP server per PROTOCOL.md. It is a THIN shim: it owns no tool definitions — it reflects whatever the host plugin advertises and forwards calls over HTTP. Python, `mcp` SDK (stdio transport), `httpx` for HTTP. Provide a `braille-mcp` console entry point.
