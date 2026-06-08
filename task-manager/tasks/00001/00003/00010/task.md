@@ -6,6 +6,8 @@ priority: 1
 parent: "00003"
 blocked-by:
     - "00008"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/highlight.lua
     - plugin/lua/braille/tools.lua
@@ -15,6 +17,11 @@ history:
       commit: a5ce68e
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.380385912-03:00
+      commit: 0bdba40
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the highlighting/selection handlers per PROTOCOL.md. All multi-range; both single and multi block use EXTMARKS (never real visual mode). Register into the tools registry.
