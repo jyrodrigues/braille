@@ -47,9 +47,12 @@ end
 -- Concrete handlers and the :Braille / :BrailleTools UI are wired by later tasks.
 function M.setup(opts)
   local options = config.setup(opts)
-  -- Register the concrete tool handlers (open/goto/…) into the registry before
-  -- applying overrides, so setup({ tools = { ... } }) can toggle them.
+  -- Register the concrete tool handlers (open/goto/highlight/select/clear/…) into the
+  -- registry before applying overrides, so setup({ tools = { ... } }) can toggle them.
   require('braille.tools_nav')
+  local highlight = require('braille.highlight')
+  -- Define highlight groups and install the passive <C-l> persistent-clear observer.
+  highlight.setup()
   -- Apply any initial tool-enable overrides from setup({ tools = { ... } }).
   require('braille.tools').apply_config(options.tools)
   return M
