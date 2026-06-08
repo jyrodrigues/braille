@@ -1,7 +1,7 @@
 ---
 id: "00008"
 title: 'Plugin core: setup, registry, rpc dispatch, paths, buffer/disk diff'
-state: in-progress
+state: done
 priority: 2
 parent: "00003"
 blocked-by:
@@ -31,6 +31,17 @@ history:
       change:
         - claimed
       editor: c7c2adaa-0f61-4e8b-9f18-b51cfcb0a97f
+    - at: 2026-06-07T22:18:39.018107172-03:00
+      commit: 084335e
+      change:
+        - state:done
+      editor: c7c2adaa-0f61-4e8b-9f18-b51cfcb0a97f
+completion-summary: |-
+    Implemented braille.nvim plugin core across 6 modules + a headless test harness, all per PROTOCOL.md. config.lua merges defaults (host/port/server_cmd/tools) from env+setup. paths.lua enforces §7 root confinement: rejects absolute/.. /symlink escapes (path_escape), with lexical normalization plus a deepest-existing-ancestor realpath check; self-tests guarded by BRAILLE_TEST. buffers.lua centralizes is_modified/buffer_lines/disk_lines/disk_text/buffer_text/unsaved_diff (via vim.diff)/find_or_open (never-clobber) and current_state() building the §6.0 state object. tools.lua is the registry (register/get/manifest/set_enabled/apply_config) with get_state fully implemented and lockable=false. rpc.lua provides manifest()/dispatch() returning the §5.1 envelope (tool_unknown/tool_disabled/internal_error, pcall-wrapped). init.lua wires modules and owns the active root (set_root/get_root, falls back to cwd before :Braille).
+
+    Key decisions: used vim.empty_dict() for input_schema.properties (forces JSON {} not []) and vim.NIL for null fields (file/absolute_file/unsaved_diff/error) so they serialize as null over both vim.json and the msgpack/pynvim server path. Verified the real wire path end-to-end by attaching pynvim to a live headless nvim and calling manifest()/dispatch().
+
+    Divergences from task body: (1) added plugin/test/min_init.lua + core_spec.lua alongside run.sh (run.sh runs all *_spec.lua so later tasks drop in their own specs); (2) cursor reporting reads {0,0} during headless startup -c (cursor unsettled until the main loop runs) — harmless since the server always calls a live instance (pynvim test showed line=1); core_spec sets the cursor explicitly to keep the assertion deterministic; (3) removed the obsolete plugin/lua/braille/.gitkeep. All acceptance criteria pass.
 ---
 Foundation of the Lua plugin. Read PROTOCOL.md first (Lua dispatch contract, tool catalog, path confinement, error/warning taxonomy). Subsequent plugin tasks (handlers, highlight/select, reload, register, toggle UI) build on this.
 
