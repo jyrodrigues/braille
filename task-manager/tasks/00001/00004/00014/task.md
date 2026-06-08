@@ -6,6 +6,8 @@ priority: 2
 parent: "00004"
 blocked-by:
     - "00007"
+domains:
+    - braille-architecture
 files:
     - server/braille_server/__init__.py
     - server/braille_server/app.py
@@ -17,6 +19,11 @@ history:
       commit: d613bad
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.703351367-03:00
+      commit: "5243876"
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the thin HTTP router daemon per PROTOCOL.md (HTTP API + error taxonomy). It owns NO tool logic — it relays to the active nvim's Lua dispatch/manifest via pynvim. Python 3.12, pynvim 0.5.0 (installed).
