@@ -2,7 +2,7 @@
 id: "00003"
 title: braille.nvim Lua plugin (host)
 description: 'User-facing plugin: tool registry, clever handlers, :Braille register/auto-start, :BrailleTools toggle UI.'
-state: ready
+state: in-progress
 priority: 1
 parent: "00001"
 history:
