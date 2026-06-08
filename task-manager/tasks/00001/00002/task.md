@@ -2,7 +2,7 @@
 id: "00002"
 title: 'Foundation: protocol spec & repo scaffolding'
 description: Keystone design doc + repo skeleton that B/C/D implement against.
-state: ready
+state: in-progress
 priority: 1
 parent: "00001"
 history:

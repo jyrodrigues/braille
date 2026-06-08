@@ -1,7 +1,7 @@
 ---
 id: "00007"
 title: Write PROTOCOL.md + repo skeleton (the contract)
-state: ready
+state: in-progress
 priority: 1
 parent: "00002"
 domains:
@@ -23,6 +23,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:50:09.725799266-03:00
+      commit: e4c6a7d
+      change:
+        - claimed
+      editor: 45d2df22-208d-4c30-8516-a250c0af044c
 ---
 Keystone task. Produce the contract that the plugin (B), server (C), and MCP (D) all implement against. No runtime code beyond skeleton/pyproject. Deliver `PROTOCOL.md` at repo root, plus the directory skeleton `plugin/`, `server/`, `mcp/`.
 
