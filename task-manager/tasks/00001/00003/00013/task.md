@@ -1,7 +1,7 @@
 ---
 id: "00013"
 title: :BrailleTools UI — view & toggle which tools Claude can use
-state: in-progress
+state: done
 priority: 1
 parent: "00003"
 blocked-by:
@@ -27,6 +27,15 @@ history:
       change:
         - claimed
       editor: bf5f0e8c-bfe6-4e6a-9dcd-20fc8cbb8ef0
+    - at: 2026-06-07T22:53:04.64938619-03:00
+      commit: 97ec310
+      change:
+        - state:done
+      editor: bf5f0e8c-bfe6-4e6a-9dcd-20fc8cbb8ef0
+completion-summary: |-
+    Implemented the :BrailleTools control panel in a new plugin/lua/braille/ui.lua and wired the :BrailleTools command in plugin/plugin/braille.lua. The panel is a centered, bordered floating scratch window showing a status banner ('Active instance: yes/no, server host:port'), one row per registered tool ([x]/[ ] mark + padded name + ellipsized one-line description), and a key hint. Buffer-local keymaps: <CR>/<Space> toggle the tool under the cursor via tools.set_enabled() (re-rendering in place and driving the live manifest), q/<Esc> close. get_state (lockable=false) renders as always-on and reports not_lockable on a toggle attempt (surfaced via vim.notify) rather than silently. Toggles are in-memory only; documented in the module + README that they last until restart and defaults come from setup({tools={...}}).
+
+    Divergences/additions beyond the literal body: (1) added an is_active() accessor to init.lua so the status line can distinguish a registered instance from the cwd fallback in get_root(); (2) ui.open() calls a small ensure_tools_loaded() that pcall-requires tools_nav/tools_reload/highlight so the panel always lists the full catalog even if opened before setup() (otherwise only get_state would show); (3) also bound <Esc> alongside q to close. The optional setup({tools={reload=false}}) config already worked via apply_config from task 00008 — verified, not re-implemented. Added plugin/test/ui_spec.lua (passes, full suite green) covering: all tools listed with correct marks, toggling reload off -> manifest enabled=false + dispatch('reload') -> tool_disabled, get_state never disablable, and the setup override.
 ---
 Implement the in-nvim control panel so the user can SEE every tool Claude could use and enable/disable each. The enabled flags drive `tools.manifest()` from B1, which the server/MCP reflect live — so toggling here instantly changes what Claude sees.
 
