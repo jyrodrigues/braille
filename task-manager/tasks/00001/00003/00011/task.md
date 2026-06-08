@@ -1,7 +1,7 @@
 ---
 id: "00011"
 title: 'Plugin handlers: reload with never-clobber conflict + force'
-state: in-progress
+state: done
 priority: 1
 parent: "00003"
 blocked-by:
@@ -27,6 +27,12 @@ history:
       change:
         - claimed
       editor: 8d7a3abb-c8c9-455e-b86f-cd3187115dbd
+    - at: 2026-06-07T22:47:51.075766192-03:00
+      commit: fee4dc1
+      change:
+        - state:done
+      editor: 8d7a3abb-c8c9-455e-b86f-cd3187115dbd
+completion-summary: 'Implemented the reload tool per PROTOCOL.md §6.7. Placed the handler in a new braille.tools_reload module (consistent with the codebase''s feature-per-file convention: tools_nav.lua for open/goto, highlight.lua for highlight/select/clear) rather than inline in tools.lua as the task body suggested — tools.lua is the registry, not a handler home. Behavior: resolve path under root (path_escape on escape) or use the current buffer; clean buffer reloads via '':edit!''; dirty + not force is refused with error=''edit_conflict'' carrying result={unsaved_diff, file=<root-relative>} and does NOT reload; dirty + force=true discards edits and reloads. Reuses buffers.unsaved_diff/is_modified/find_or_open and paths.resolve/to_relative. find_or_open is called with reload=false on the path branch so a dirty target is never clobbered before the conflict check. Wired require(''braille.tools_reload'') into init.lua setup(). Added plugin/test/tools_reload_spec.lua covering clean reload (ok), dirty-no-force (edit_conflict, non-empty unsaved_diff, edits preserved), and force=true (ok, buffer matches disk). All 5 specs pass.'
 ---
 Implement the `reload` tool per PROTOCOL.md. Reuse buffers.lua (unsaved_diff, is_modified).
 
