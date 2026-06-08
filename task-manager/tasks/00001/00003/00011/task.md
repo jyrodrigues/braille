@@ -1,7 +1,7 @@
 ---
 id: "00011"
 title: 'Plugin handlers: reload with never-clobber conflict + force'
-state: ready
+state: in-progress
 priority: 1
 parent: "00003"
 blocked-by:
@@ -22,6 +22,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:44:41.989916042-03:00
+      commit: 6b5b5ac
+      change:
+        - claimed
+      editor: 8d7a3abb-c8c9-455e-b86f-cd3187115dbd
 ---
 Implement the `reload` tool per PROTOCOL.md. Reuse buffers.lua (unsaved_diff, is_modified).
 
