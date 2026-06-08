@@ -2,7 +2,7 @@
 id: "00006"
 title: Integration testing & docs
 description: End-to-end test harness, manual test guide, install/usage/security docs.
-state: backlog
+state: in-progress
 priority: 1
 parent: "00001"
 history:
@@ -16,4 +16,9 @@ history:
       change:
         - state:backlog
       editor: 9346fe48-7abe-457f-878f-3d61432f83ca
+    - at: 2026-06-08T00:06:36.755106832-03:00
+      commit: 12428d7
+      change:
+        - state:in-progress
+      editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
 ---
