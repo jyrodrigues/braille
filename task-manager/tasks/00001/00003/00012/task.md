@@ -6,6 +6,8 @@ priority: 2
 parent: "00003"
 blocked-by:
     - "00008"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/register.lua
     - plugin/lua/braille/init.lua
@@ -15,6 +17,11 @@ history:
       commit: 139da69
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.529387778-03:00
+      commit: be74933
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the user-facing handoff. Read PROTOCOL.md (HTTP API /health /register /deregister, daemon lifecycle, config).
