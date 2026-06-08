@@ -1,7 +1,7 @@
 ---
 id: "00013"
 title: :BrailleTools UI — view & toggle which tools Claude can use
-state: ready
+state: in-progress
 priority: 1
 parent: "00003"
 blocked-by:
@@ -22,6 +22,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:48:13.558540743-03:00
+      commit: 0be0963
+      change:
+        - claimed
+      editor: bf5f0e8c-bfe6-4e6a-9dcd-20fc8cbb8ef0
 ---
 Implement the in-nvim control panel so the user can SEE every tool Claude could use and enable/disable each. The enabled flags drive `tools.manifest()` from B1, which the server/MCP reflect live — so toggling here instantly changes what Claude sees.
 
