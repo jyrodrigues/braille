@@ -1,7 +1,7 @@
 ---
 id: "00019"
 title: 'braille-server: pynvim attach fails on ThreadingHTTPServer worker threads (set_wakeup_fd); /tools & /call always disconnected'
-state: ready
+state: in-progress
 priority: 3
 parent: "00004"
 domains:
@@ -17,6 +17,11 @@ history:
       change:
         - created
       editor: 64b5d12d-9514-4934-be1b-873d49cb54ad
+    - at: 2026-06-07T23:14:13.106656361-03:00
+      commit: c7afe3f
+      change:
+        - claimed
+      editor: f3756073-5673-4d1a-aa25-8c023674a728
 ---
 braille-server can never reach the active NeoVim instance: every /tools and /call returns {"connected":false}/no_active_instance even when an instance is registered and healthy. Discovered by the new end-to-end harness (test/e2e.sh) wiring all three components together for real.
 
