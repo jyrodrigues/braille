@@ -6,6 +6,8 @@ priority: 1
 parent: "00003"
 blocked-by:
     - "00008"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/ui.lua
     - plugin/plugin/braille.lua
@@ -14,6 +16,11 @@ history:
       commit: 6efa8ed
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.615115439-03:00
+      commit: 5b4766c
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the in-nvim control panel so the user can SEE every tool Claude could use and enable/disable each. The enabled flags drive `tools.manifest()` from B1, which the server/MCP reflect live — so toggling here instantly changes what Claude sees.
