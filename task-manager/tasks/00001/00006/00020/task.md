@@ -2,7 +2,7 @@
 id: "00020"
 title: 'Fix TESTING.md setup tools example: tools={reload=false}, not nested {enabled=false}'
 description: TESTING.md ~line 110 shows `tools = { reload = { enabled = false } }` but plugin apply_config/set_enabled treat a table value as truthy (enabled ~= false), so it is a no-op. Real format is `tools = { reload = false }` — see plugin/lua/braille/tools.lua:98 (apply_config) and plugin/test/ui_spec.lua:108. README.md and plugin/README.md already use the correct form.
-state: in-progress
+state: done
 priority: 0
 parent: "00006"
 files:
@@ -28,4 +28,10 @@ history:
       change:
         - claimed
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-08T00:06:56.639520596-03:00
+      commit: 49f04ae
+      change:
+        - state:done
+      editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+completion-summary: Changed TESTING.md:110 setup example from nested 'tools = { reload = { enabled = false } }' (a silent no-op, since apply_config treats any table value as truthy) to the flat boolean form 'tools = { reload = false }'. Verified against plugin/lua/braille/tools.lua apply_config docstring and plugin/README.md, which already use the flat form. No divergence from task body.
 ---

@@ -2,7 +2,7 @@
 id: "00001"
 title: 'Braille v2: remote NeoVim display control for sandboxed Claude'
 description: Lua plugin + host HTTP daemon + in-VM MCP let a VM-sandboxed Claude drive ONE host NeoVim instance via curated, root-scoped display tools. No tmux, no socket discovery exposed; single active instance; the Lua plugin is the single source of truth for tools and their enable/disable state.
-state: in-progress
+state: done
 priority: 1
 parent: "00000"
 history:
@@ -20,5 +20,10 @@ history:
       commit: 12428d7
       change:
         - state:in-progress
+      editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-08T00:06:56.670388112-03:00
+      commit: 49f04ae
+      change:
+        - state:done
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
 ---
