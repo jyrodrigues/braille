@@ -6,6 +6,8 @@ priority: 1
 parent: "00004"
 blocked-by:
     - "00014"
+domains:
+    - braille-architecture
 files:
     - server/braille_server/daemon.py
     - server/braille_server/app.py
@@ -15,6 +17,11 @@ history:
       commit: 7b3db63
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.796701666-03:00
+      commit: e0ea1af
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Make braille-server a well-behaved auto-started daemon per PROTOCOL.md (daemon lifecycle + config/env).
