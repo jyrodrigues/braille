@@ -1,7 +1,7 @@
 ---
 id: "00016"
 title: 'MCP shim: stdio server reflecting live manifest, forwarding calls'
-state: ready
+state: in-progress
 priority: 2
 parent: "00005"
 blocked-by:
@@ -24,6 +24,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:55:11.735791007-03:00
+      commit: 3ecf2e1
+      change:
+        - claimed
+      editor: 83890cf1-b982-4ec0-830b-06bfb6f331a2
 ---
 Implement the in-VM MCP server per PROTOCOL.md. It is a THIN shim: it owns no tool definitions — it reflects whatever the host plugin advertises and forwards calls over HTTP. Python, `mcp` SDK (stdio transport), `httpx` for HTTP. Provide a `braille-mcp` console entry point.
 

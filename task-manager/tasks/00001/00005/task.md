@@ -2,7 +2,7 @@
 id: "00005"
 title: braille-mcp in-VM shim (Python)
 description: stdio MCP that reflects the live plugin manifest and forwards calls over HTTP.
-state: ready
+state: in-progress
 priority: 1
 parent: "00001"
 history:
