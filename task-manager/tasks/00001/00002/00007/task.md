@@ -1,7 +1,7 @@
 ---
 id: "00007"
 title: Write PROTOCOL.md + repo skeleton (the contract)
-state: in-progress
+state: done
 priority: 1
 parent: "00002"
 domains:
@@ -28,6 +28,12 @@ history:
       change:
         - claimed
       editor: 45d2df22-208d-4c30-8516-a250c0af044c
+    - at: 2026-06-07T21:54:47.379053938-03:00
+      commit: 6f16ccb
+      change:
+        - state:done
+      editor: 45d2df22-208d-4c30-8516-a250c0af044c
+completion-summary: 'Delivered the keystone contract. PROTOCOL.md (repo root) specifies: architecture+invariants, transport/encoding (1-based lines, inclusive ranges), config/env table (BRAILLE_HOST/PORT 8801, --idle-timeout/--host/--port/--log-level with flag>env>default precedence), all 5 HTTP endpoints (/health /register /deregister /tools /call) with concrete request+response JSON, the {ok,result,warnings,error} envelope, the Lua dispatch contract (manifest()/dispatch() via exec_lua), full error taxonomy (no_active_instance, server_unreachable, tool_disabled, tool_unknown, path_escape, edit_conflict, bad_request, internal_error) + warnings (selection_exceeds_window), the 7-tool catalog (get_state[lockable=false], open, goto, highlight, select, clear, reload) each with input_schema + semantics + the shared state object result, the path-confinement resolution/rejection rule, daemon lifecycle, and an end-to-end example. Skeleton: root README.md (links to PROTOCOL.md), plugin/ (README + lua/braille/ via .gitkeep), server/ and mcp/ as uv-compatible pyprojects (braille_server/braille_mcp packages, hatchling, console entry points; server dep pynvim>=0.5.0 + stdlib http.server, mcp deps mcp+httpx) plus per-package READMEs. Both Python skeletons verified buildable with ''uv build''. Divergences from task body: (1) added bad_request/internal_error to the taxonomy as HTTP-layer codes for completeness; (2) chose stdlib http.server over aiohttp so server/ has no third-party HTTP dep (matches domain-knowledge); (3) added server/ and mcp/ READMEs because their pyproject ''readme'' field needs them to build; (4) added a buffer ''col'' (0-based) clarification and made every non-state tool return the state object as result, per domain knowledge.'
 ---
 Keystone task. Produce the contract that the plugin (B), server (C), and MCP (D) all implement against. No runtime code beyond skeleton/pyproject. Deliver `PROTOCOL.md` at repo root, plus the directory skeleton `plugin/`, `server/`, `mcp/`.
 
