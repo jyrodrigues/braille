@@ -12,6 +12,8 @@ blocked-by:
     - "00013"
     - "00015"
     - "00016"
+domains:
+    - braille-architecture
 files:
     - TESTING.md
     - test/e2e.sh
@@ -21,6 +23,11 @@ history:
       commit: ba534eb
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.99446726-03:00
+      commit: 5e4c599
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Wire all three components together and prove the whole flow on this single host (the VM boundary is stood in with localhost; document how it maps to the real VM). Read PROTOCOL.md and all component tasks.
