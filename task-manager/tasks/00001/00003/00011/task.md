@@ -6,6 +6,8 @@ priority: 1
 parent: "00003"
 blocked-by:
     - "00008"
+domains:
+    - braille-architecture
 files:
     - plugin/lua/braille/tools.lua
     - plugin/lua/braille/buffers.lua
@@ -14,6 +16,11 @@ history:
       commit: e1df1ee
       change:
         - created
+      editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T21:48:23.452556141-03:00
+      commit: a71d256
+      change:
+        - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
 ---
 Implement the `reload` tool per PROTOCOL.md. Reuse buffers.lua (unsaved_diff, is_modified).
