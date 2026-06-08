@@ -194,16 +194,18 @@ LUA
 }
 
 # Launch a headless nvim that stays alive serving RPC on socket $2, rooted at dir $1,
-# editing src/main.py. Records its pid for cleanup. Returns once it is reachable.
+# editing src/main.py. Sets $LAST_NVIM_PID and records it for cleanup. Must be called
+# DIRECTLY (not via $(...)): a command-substitution subshell would discard the KILL_PIDS
+# append and leak the process. Returns once the instance is reachable.
+LAST_NVIM_PID=""
 launch_nvim() { # rootdir sock port
   local root="$1" sock="$2" port="$3"
   ( cd "$root" && BRAILLE_HOST=127.0.0.1 BRAILLE_PORT="$port" \
       exec nvim --headless --listen "$sock" -u "$TMP/e2e_init.lua" "src/main.py" \
       >"$TMP/$(basename "$sock").log" 2>&1 ) &
-  local pid=$!
-  KILL_PIDS+=("$pid")
+  LAST_NVIM_PID=$!
+  KILL_PIDS+=("$LAST_NVIM_PID")
   wait_nvim "$sock" 10 || die "nvim never became reachable on $sock"
-  echo "$pid"
 }
 
 mkfix() { # dir
@@ -228,7 +230,7 @@ PORT_A="$(free_port)"
 FIX_A="$TMP/fixA"; mkfix "$FIX_A"; FIX_A="$(cd "$FIX_A" && pwd)"
 SOCK_A="$TMP/nvimA.sock"
 
-NVIM_A="$(launch_nvim "$FIX_A" "$SOCK_A" "$PORT_A")" || exit 2
+launch_nvim "$FIX_A" "$SOCK_A" "$PORT_A"; NVIM_A="$LAST_NVIM_PID"
 
 # A0. :Braille handoff → daemon auto-starts (PROTOCOL.md §8, §9).
 check_eq "$(nvexpr "$SOCK_A" 'luaeval("_G.E2E.enter()")')" "ok" "A0 :Braille (enter) succeeds and auto-starts the daemon"
@@ -354,12 +356,12 @@ FIX_C2="$TMP/fixC2"; mkfix "$FIX_C2"; FIX_C2="$(cd "$FIX_C2" && pwd)"
 SOCK_C1="$TMP/nvimC1.sock"
 SOCK_C2="$TMP/nvimC2.sock"
 
-NVIM_C1="$(launch_nvim "$FIX_C1" "$SOCK_C1" "$PORT_C")" || exit 2
+launch_nvim "$FIX_C1" "$SOCK_C1" "$PORT_C"; NVIM_C1="$LAST_NVIM_PID"
 check_eq "$(nvexpr "$SOCK_C1" 'luaeval("_G.E2E.enter()")')" "ok" "C0 first instance registers (auto-starts daemon)"
 ST_C1="$(mcp "$PORT_C" call get_state '{}')"
 check_eq "$(printf '%s' "$ST_C1" | jget state.root)" "$FIX_C1" "C1 /call targets the first instance (root == fixC1)"
 
-NVIM_C2="$(launch_nvim "$FIX_C2" "$SOCK_C2" "$PORT_C")" || exit 2
+launch_nvim "$FIX_C2" "$SOCK_C2" "$PORT_C"; NVIM_C2="$LAST_NVIM_PID"
 check_eq "$(nvexpr "$SOCK_C2" 'luaeval("_G.E2E.enter()")')" "ok" "C2 second :Braille succeeds"
 # The revoke message names the previous instance's cwd (PROTOCOL.md §4.2 `previous`).
 MSGS_C2="$(nvexpr "$SOCK_C2" 'luaeval("_G.E2E.messages()")')"
