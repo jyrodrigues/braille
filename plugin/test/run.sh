@@ -13,6 +13,8 @@ FIXTURE="$(mktemp -d)"
 trap 'rm -rf "$FIXTURE"' EXIT
 mkdir -p "$FIXTURE/src"
 printf 'line one\nline two\nline three\n' > "$FIXTURE/src/a.lua"
+# A 100-line file for the navigation/viewport specs (open/goto).
+for i in $(seq 1 100); do printf 'line %d\n' "$i"; done > "$FIXTURE/src/big.lua"
 
 export BRAILLE_PLUGIN_ROOT="$PLUGIN_ROOT"
 export BRAILLE_TEST=1
