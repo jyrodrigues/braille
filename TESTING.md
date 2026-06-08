@@ -107,7 +107,7 @@ and call `require('braille').setup{}`.
       -- host/port default to 127.0.0.1:8801 and are correct on the host.
       -- server_cmd defaults to "braille-server" and must be on PATH (see step 2).
       -- Optionally start with some tools disabled:
-      -- tools = { reload = { enabled = false } },
+      -- tools = { reload = false },
     })
   end,
 }
