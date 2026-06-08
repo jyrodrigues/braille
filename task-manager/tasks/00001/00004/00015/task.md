@@ -1,7 +1,7 @@
 ---
 id: "00015"
 title: 'Server lifecycle: detached single-instance, idle-timeout self-kill, config'
-state: ready
+state: in-progress
 priority: 1
 parent: "00004"
 blocked-by:
@@ -23,6 +23,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:24:52.937856176-03:00
+      commit: b8a0412
+      change:
+        - claimed
+      editor: 25e8fd12-2df9-46e4-831c-d9887a6b7d6d
 ---
 Make braille-server a well-behaved auto-started daemon per PROTOCOL.md (daemon lifecycle + config/env).
 
