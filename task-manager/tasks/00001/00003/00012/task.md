@@ -1,7 +1,7 @@
 ---
 id: "00012"
 title: :Braille command — register active instance + auto-start daemon
-state: ready
+state: in-progress
 priority: 2
 parent: "00003"
 blocked-by:
@@ -23,6 +23,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:19:00.42142271-03:00
+      commit: a8caef5
+      change:
+        - claimed
+      editor: 6c897d59-3e3c-4995-afcc-111c52a83ce4
 ---
 Implement the user-facing handoff. Read PROTOCOL.md (HTTP API /health /register /deregister, daemon lifecycle, config).
 
