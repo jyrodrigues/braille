@@ -50,6 +50,7 @@ function M.setup(opts)
   -- Register the concrete tool handlers (open/goto/highlight/select/clear/…) into the
   -- registry before applying overrides, so setup({ tools = { ... } }) can toggle them.
   require('braille.tools_nav')
+  require('braille.tools_reload')
   local highlight = require('braille.highlight')
   -- Define highlight groups and install the passive <C-l> persistent-clear observer.
   highlight.setup()
