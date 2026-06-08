@@ -1,7 +1,7 @@
 ---
 id: "00018"
 title: 'Install & usage docs (README): architecture, install, security model, tool reference'
-state: in-progress
+state: done
 priority: 0
 parent: "00006"
 blocked-by:
@@ -27,6 +27,12 @@ history:
       change:
         - claimed
       editor: 9346fe48-7abe-457f-878f-3d61432f83ca
+    - at: 2026-06-07T23:49:38.401126196-03:00
+      commit: a963bb6
+      change:
+        - state:done
+      editor: 9346fe48-7abe-457f-878f-3d61432f83ca
+completion-summary: 'Rewrote README.md and plugin/README.md from stubs into the final user-facing docs. README.md now covers: the VM→mcp→HTTP→server→rpc→nvim architecture with per-component roles, the four design goals + explicit out-of-scope removals (tmux/socket-discovery/raw-passthrough/multi-instance/draft-tool), a 3-step quickstart (plugin install, :Braille, VM MCP register) linking TESTING.md for the full runbook, the full config table (BRAILLE_HOST/PORT default 8801, --idle-timeout, flag>env>default precedence, detached single-instance auto-start + idle self-kill), the security model (network port as trust boundary; curated root-scoped display tools only; path_escape; never-clobber; why it beats the old raw-passthrough/tmux model), and a tool catalog table (get_state/open/goto/highlight/select/clear/reload with args, behavior, and the warnings/errors each can return) plus the cross-cutting transport errors and the synthetic braille_status diagnostic tool. plugin/README.md now documents lazy/packer install, the real setup() options (host/port/server_cmd/tools), :Braille/:BrailleTools usage with exact notify messages, the passive <C-l> clear (vim.on_key, not a mapping) + highlight groups, the actual module layout, the dispatch contract, and 0.9.5 requirements. Verified everything against the real implementation (init/config/register/ui/highlight/tools_nav/tools_reload/daemon/mcp-server). DIVERGENCE: TESTING.md shows setup tools as { reload = { enabled = false } } but the real format is { reload = false } (apply_config treats a table as truthy); the READMEs use the correct boolean form and I filed low-priority task 00020 to fix TESTING.md.'
 ---
 Finalize user-facing docs once the system is proven (depends on the integration task). Read PROTOCOL.md and TESTING.md.
 
