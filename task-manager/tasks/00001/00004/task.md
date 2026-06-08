@@ -2,7 +2,7 @@
 id: "00004"
 title: braille-server host daemon (Python)
 description: 'Thin HTTP router: active-instance tracking, pynvim dispatch, lifecycle/idle-timeout.'
-state: ready
+state: in-progress
 priority: 1
 parent: "00001"
 history:

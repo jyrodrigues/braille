@@ -1,7 +1,7 @@
 ---
 id: "00014"
 title: 'Server core: HTTP endpoints + pynvim dispatch + active-instance tracking'
-state: ready
+state: in-progress
 priority: 2
 parent: "00004"
 blocked-by:
@@ -25,6 +25,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:02:31.827304509-03:00
+      commit: 19bbba3
+      change:
+        - claimed
+      editor: 5911f22b-d025-4c13-aae1-33ce29ab5fe2
 ---
 Implement the thin HTTP router daemon per PROTOCOL.md (HTTP API + error taxonomy). It owns NO tool logic — it relays to the active nvim's Lua dispatch/manifest via pynvim. Python 3.12, pynvim 0.5.0 (installed).
 
