@@ -1,7 +1,7 @@
 ---
 id: "00009"
 title: 'Plugin handlers: open + goto (navigation/viewport)'
-state: in-progress
+state: done
 priority: 1
 parent: "00003"
 blocked-by:
@@ -28,6 +28,12 @@ history:
       change:
         - claimed
       editor: f20a5277-ed6d-471d-99bc-07d4a108ce7f
+    - at: 2026-06-07T22:37:14.006857726-03:00
+      commit: f5aba89
+      change:
+        - state:done
+      editor: f20a5277-ed6d-471d-99bc-07d4a108ce7f
+completion-summary: 'Implemented open + goto handlers in a new plugin/lua/braille/tools_nav.lua, registered into the tools.lua registry from init.setup() (before apply_config so setup({tools=...}) can toggle them). open: paths.resolve(path) -> {error=''path_escape''} on escape; else buffers.find_or_open(reload-if-clean, never-clobber) and return {result=current_state(), warnings={}}. goto: opens path first when given (else reload-if-clean the current buffer in place), then positions via a winrestview helper that sets topline=max(line_start-10,1) with lnum=line_start (the deterministic equivalent of prior art''s zt+scroll, independent of scrolloff); window-fit check adds selection_exceeds_window when (line_end or line_start)-line_start+1 > nvim_win_get_height(0). Reused buffers.lua/paths.lua unchanged. Extended run.sh with a 100-line src/big.lua fixture and added tools_nav_spec.lua: asserts open focuses big.lua (file+line_count), open of ../etc/passwd -> path_escape, goto{line_start=40} yields visible_range top<=40<=bottom with line 40 exactly 10 below top and cursor on 40 and no warnings, and goto{line_start=1,line_end=win_h+5} warns selection_exceeds_window. All three specs (core/register/tools_nav) pass on nvim 0.9.5. Divergences: (1) goto_handler named to avoid the ''goto'' identifier (registry key is the string ''goto''); (2) light defensive guard line_start=max(1, args.line_start or 1) since the schema requires it; (3) used winrestview topline rather than literal zt+Ctrl-Y keystrokes for determinism.'
 ---
 Implement the `open` and `goto` tool handlers per PROTOCOL.md, registered into the `tools.lua` registry from B1. Reuse `buffers.lua` and `paths.lua`.
 
