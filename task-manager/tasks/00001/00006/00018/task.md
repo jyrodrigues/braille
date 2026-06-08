@@ -1,7 +1,7 @@
 ---
 id: "00018"
 title: 'Install & usage docs (README): architecture, install, security model, tool reference'
-state: ready
+state: in-progress
 priority: 0
 parent: "00006"
 blocked-by:
@@ -22,6 +22,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T23:45:06.790125698-03:00
+      commit: "5017574"
+      change:
+        - claimed
+      editor: 9346fe48-7abe-457f-878f-3d61432f83ca
 ---
 Finalize user-facing docs once the system is proven (depends on the integration task). Read PROTOCOL.md and TESTING.md.
 
