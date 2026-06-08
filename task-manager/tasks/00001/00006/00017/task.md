@@ -1,7 +1,7 @@
 ---
 id: "00017"
 title: End-to-end integration harness + manual test guide (TESTING.md)
-state: ready
+state: in-progress
 priority: 2
 parent: "00006"
 blocked-by:
@@ -29,6 +29,11 @@ history:
       change:
         - domains
       editor: 74391f6c-6f06-47dd-a682-65c318b8aea2
+    - at: 2026-06-07T22:53:31.767612298-03:00
+      commit: 728b940
+      change:
+        - claimed
+      editor: 64b5d12d-9514-4934-be1b-873d49cb54ad
 ---
 Wire all three components together and prove the whole flow on this single host (the VM boundary is stood in with localhost; document how it maps to the real VM). Read PROTOCOL.md and all component tasks.
 
