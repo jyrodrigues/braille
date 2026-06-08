@@ -1,7 +1,7 @@
 ---
 id: "00014"
 title: 'Server core: HTTP endpoints + pynvim dispatch + active-instance tracking'
-state: in-progress
+state: done
 priority: 2
 parent: "00004"
 blocked-by:
@@ -30,6 +30,12 @@ history:
       change:
         - claimed
       editor: 5911f22b-d025-4c13-aae1-33ce29ab5fe2
+    - at: 2026-06-07T22:08:17.789772106-03:00
+      commit: 18d16f6
+      change:
+        - state:done
+      editor: 5911f22b-d025-4c13-aae1-33ce29ab5fe2
+completion-summary: 'Implemented the thin HTTP router per PROTOCOL.md §4. Split the work to respect sibling 00015 (lifecycle): state.py = the single active-instance slot (ActiveInstance + ServerState, thread-safe, with an injectable monotonic idle clock + touch/idle_seconds hooks for 00015''s self-kill loop); nvim_client.py = cached pynvim exec_lua keyed by servername with one reconnect-on-failure and NvimUnreachable; app.py = the five endpoints as pure handle_* fns (testable with a fake nvim, no socket) plus a ThreadingHTTPServer factory create_server() that 00015''s daemon.py will serve. Dead sockets clear the slot and surface no_active_instance; plugin envelopes pass through verbatim (non-dict guarded to internal_error); bad JSON/body -> 400 bad_request; unexpected crashes -> 500; expected conditions never 500. DIVERGENCES: (1) did NOT create daemon.py or touch the entry point logic — that''s 00015; the braille-server console script (daemon:main) was already in pyproject and left as-is. (2) Added server/.gitignore + pytest dev-dep + committed uv.lock to mirror mcp/ so ''uv run pytest'' works. (3) The live headless-nvim test is written but skipif-skipped until plugin/lua/braille/rpc.lua exists (only .gitkeep today). 22 unit/HTTP tests pass, 1 skipped.'
 ---
 Implement the thin HTTP router daemon per PROTOCOL.md (HTTP API + error taxonomy). It owns NO tool logic — it relays to the active nvim's Lua dispatch/manifest via pynvim. Python 3.12, pynvim 0.5.0 (installed).
 
