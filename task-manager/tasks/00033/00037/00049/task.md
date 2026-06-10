@@ -1,7 +1,7 @@
 ---
 id: "00049"
 title: 'Cutover: remove Python server/ + mcp/, update PROTOCOL.md §2/§10 + READMEs, verify e2e'
-state: in-progress
+state: done
 priority: 1
 parent: "00037"
 blocked-by:
@@ -26,6 +26,26 @@ history:
       change:
         - claimed
       editor: f754b059-e3a9-4c88-8df2-f89946234f36
+    - at: 2026-06-10T05:33:45.177836987-03:00
+      commit: c54bd46
+      change:
+        - state:done
+      editor: f754b059-e3a9-4c88-8df2-f89946234f36
+completion-summary: |-
+    Final Python->Go cutover, done atomically with the contract/doc edits.
+
+    BACK-COMPAT GATE (passed before deleting anything): go build/vet/test ./... all green incl. the live-nvim integration test (real headless nvim + real braille.nvim -> HTTP -> router -> msgpack-RPC -> envelope) and the full VM<->host shim test. Beyond the Go suite I ran a GENUINE end-to-end round-trip: real ':Braille' in a headless nvim with the unchanged plugin spawned the real Go braille-server detached and registered (active:true), then the real braille-mcp binary over stdio listed all 7 tools and drove get_state (returned the live §6.0 state, root=cwd) and goto line 3 (cursor moved to line 3). Identical behavior through the unchanged plugin -> safe to delete Python.
+
+    REMOVED: server/ and mcp/ entirely (braille_server/, braille_mcp/, tests, pyproject.toml, uv.lock, per-dir READMEs, venvs/caches). DIVERGENCE (intentional): also deleted the dead Python-era e2e harness test/e2e.sh + test/fake_mcp_client.py (hardcoded to server/.venv + mcp/.venv + 'python -m braille_mcp.server') — broken by this deletion and superseded by the Go integration tests; the task said this is the ONLY task that deletes the Python, so it belonged here. test/ is now empty/removed. Root .gitignore needed no change (Python ignores lived in the deleted per-dir .gitignore files).
+
+    DOCS:
+    - PROTOCOL.md: §2 host<->nvim wording (pynvim exec_lua -> own msgpack-RPC connector, internal/nvimrpc) and §10 layout (Go module: go.mod, Makefile, cmd/braille-{server,mcp}, internal/...). Diff is EXACTLY two hunks (lines 107 and 648); §4/§5/§6/§7 byte-for-byte unchanged.
+    - README.md: component table (paths -> cmd/braille-*, server connector wording), repo layout (Go), and the testing section (test/e2e.sh -> 'go test ./...' incl. the integration tests).
+    - braille-architecture.md (domain): scope component list, braille-server topology, evidence paths (-> internal/config, internal/server/daemon.go, internal/shim/translate.go), Config/Daemon/distribution conventions, and two competing-pattern bullets all retargeted to the Go binaries + own connector. All four invariants left untouched.
+
+    KNOWN RESIDUE / FOLLOW-UPS (the acceptance grep -ri pynvim cannot be literally zero given the constraints — it remains only in (a) Go provenance comments 'Ported from ...py'/'mirrors pynvim', (b) the UNTOUCHED plugin rpc.lua/README, (c) PROTOCOL.md §1 line 77 + §5.2 line 306, and (d) task-manager history):
+    - Created 00050 (medium, under 00037): rewrite TESTING.md for the Go build — it still documents uv sync / pynvim / the deleted e2e harness.
+    - Created 00051 (low, backlog, under 00037): PROTOCOL.md §1+§5.2 still say 'pynvim', now inconsistent with §2. Left untouched because §5 was required byte-for-byte and the task scoped PROTOCOL edits to §2+§10 only; flagged for an owner decision rather than silently breaking the freeze.
 ---
 Final cutover from Python to Go. Depends on the integration sweep (T1/00047) being green and
 distribution (DIST/00048) being ready. This is the ONLY task that deletes the Python and edits
