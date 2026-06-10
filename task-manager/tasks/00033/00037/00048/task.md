@@ -1,7 +1,7 @@
 ---
 id: "00048"
 title: 'Single-binary distribution: replace pyproject/uv with Go build + install docs'
-state: in-progress
+state: done
 priority: 1
 parent: "00037"
 blocked-by:
@@ -28,6 +28,12 @@ history:
       change:
         - claimed
       editor: 9644558d-9acb-4bba-aa36-6122a6446971
+    - at: 2026-06-10T05:18:25.546525921-03:00
+      commit: 093b597
+      change:
+        - state:done
+      editor: 9644558d-9acb-4bba-aa36-6122a6446971
+completion-summary: "Single-binary Go distribution in place; plugin/ untouched, PROTOCOL.md untouched (its §2/§10 wording is deferred to CUT as instructed).\n\nMakefile (finalized from F): build/test/vet/fmt already present; added install (builds both binaries into $GOBIN, else $(go env GOPATH)/bin, or PREFIX/bin) and clean. Builds are static (export CGO_ENABLED=0) with -s -w stripping and git-describe version injection via -ldflags -X main.version (only braille-mcp has the var; harmlessly ignored for braille-server). Verified: static ELF (ldd: 'not a dynamic executable'), make install PREFIX=... works.\n\n.goreleaser.yaml: DID the optional cross-platform config (not skipped) — two builds (braille-server, braille-mcp), goos linux+darwin, goarch amd64+arm64, CGO_ENABLED=0, -trimpath, one tar.gz archive per OS/arch carrying both binaries, draft release, snapshot template. NOTE: goreleaser is not installed in this VM, so the file is unvalidated by 'goreleaser check' — written against the v2 schema (version:2, archives.ids, formats:[tar.gz], snapshot.version_template).\n\nDocs: root README, server/README.md, mcp/README.md now reference Go only (no uv/pyproject anywhere — grep-confirmed). Build/install via make build|install or go install ./cmd/... ; host vs VM placement documented (braille-server on host PATH that NeoVim sees; braille-mcp in the VM, registered as the MCP command). MCP registration snippet still points at the braille-mcp binary (verified). \n\nDivergences from the body: (1) also updated README's repo-layout block to add cmd/ + internal/ and mark server//mcp/ Python as 'superseded (removed in cutover)' — a small consistency fix so the Go-build story isn't contradicted by the layout. (2) In server/README I neutralized the host↔nvim transport phrasing to 'over its socket (§5.2)' instead of 'via pynvim', avoiding contract-doc claims that CUT owns. plugin/config.lua read-confirmed: server_cmd default = 'braille-server', so binary-name parity holds and the plugin's default still resolves.\n\nAcceptance: all four criteria verified functionally — make build yields working binaries; --help/--status work; flag>env>default confirmed (BRAILLE_PORT=8899 bound 8899; --port 8898 beat env 8899); go test ./... and go vet ./... pass."
 ---
 Replace the two Python packages' `pyproject.toml` + `uv.lock` distribution with a single Go
 module producing two static binaries. Depends on the full server (S4/00043) and shim
