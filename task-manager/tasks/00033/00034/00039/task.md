@@ -1,7 +1,7 @@
 ---
 id: "00039"
 title: Own thin NeoVim msgpack-RPC connector (internal/nvimrpc)
-state: ready
+state: in-progress
 priority: 1
 parent: "00034"
 blocked-by:
@@ -20,6 +20,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T03:57:28.008186732-03:00
+      commit: e4a7d54
+      change:
+        - claimed
+      editor: 4a22b2d8-f831-471a-afe7-0d3b2b51bd8f
 ---
 Build our OWN thin NeoVim connector in Go — the host↔nvim hop (PROTOCOL.md §2/§5.2). This is
 the only novel piece of the migration. Read first:
