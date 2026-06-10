@@ -1,7 +1,7 @@
 ---
 id: "00052"
 title: Migrate build tooling from Makefile to justfile
-state: ready
+state: in-progress
 priority: 1
 parent: "00000"
 domains:
@@ -18,6 +18,11 @@ history:
       commit: 1850f3f
       change:
         - created
+      editor: 4ada2e3e-6e66-40ed-ace4-b5409085bbce
+    - at: 2026-06-10T20:00:07.890056561-03:00
+      commit: 97e63c9
+      change:
+        - claimed
       editor: 4ada2e3e-6e66-40ed-ace4-b5409085bbce
 ---
 Replace the root Makefile with a justfile and adopt 'just' as the build tool going forward. 'just' v1.51 is already installed at /usr/local/bin/just.
