@@ -1,7 +1,7 @@
 ---
 id: "00042"
 title: 'braille-server: daemon lifecycle — flags, pidfile, idle-watch, signals, main (internal/server/daemon.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00035"
 blocked-by:
@@ -26,6 +26,15 @@ history:
       change:
         - claimed
       editor: 64105f7d-ed04-4fe0-bcb7-597e7257e31e
+    - at: 2026-06-10T04:52:10.734780289-03:00
+      commit: 58d2767
+      change:
+        - state:done
+      editor: 64105f7d-ed04-4fe0-bcb7-597e7257e31e
+completion-summary: |-
+    Ported the lifecycle half of daemon.py to Go across internal/server/daemon.go (config flags with flag>env>default precedence via config.FromEnv-seeded defaults; --status parsed and reserved as a no-op exit-0 for S4; cache dir + best-effort slog logfile to <cache>/braille-server.log; pre-bind GET /health redundancy probe; raw AF_UNIX net.Dial liveness probe that clears a silently-dead slot without touching the idle clock; idle-watch goroutine on a min(10s,max(0.5s,idle/2)) ticker; SIGTERM/SIGINT graceful net/http Shutdown; Main returning the exit code with EADDRINUSE as the bind-race backstop) and internal/server/pidfile.go (per-port flock-guarded PidFileLock: Acquire returns false on contention, WritePid, Release unlinks+unlocks). cmd/braille-server/main.go now calls server.Main(os.Args[1:]).
+
+    Divergences from the task body, all intentional: (1) used net/http with an explicitly-bound net.Listener instead of binding inside create_server, so EADDRINUSE is caught before Serve rather than at construction; (2) dropped the Python single-thread/main-thread/set_wakeup_fd contortions and signal-dispatch-to-helper-thread — Go uses plain goroutines + context cancellation (no asyncio); (3) reused the existing State.WithOnChange seam rather than adding new plumbing — Main constructs NewState() with a comment marking where S4 plugs in the status-file writer; (4) slog has no 'critical' level so it folds into Error. The host-only --status diagnostics + status-file mirror remain S4 (not implemented here). daemon_test.go ports the relevant test_daemon.py cases (config precedence, exclusive/per-port lock, health_ok live/down, should-self-terminate with injected clock, the four liveness-probe behaviours, socket-reachable, and the three end-to-end Main() behaviours); status-file tests deferred to S4. go build/vet/test all green incl. -race; smoke-tested the real binary (serves /health, second launch exits 0 without binding, self-terminates after idle).
 ---
 Port the lifecycle half of `server/braille_server/daemon.py` to Go and wire
 `cmd/braille-server/main.go`. Read the source + `task-manager/tasks/00021/00030/
