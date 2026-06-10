@@ -1,7 +1,7 @@
 ---
 id: "00026"
 title: Make highlight persistent (drop auto-flash); highlight tools replace-on-call
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -21,6 +21,12 @@ history:
       change:
         - claimed
       editor: 916f64b7-607a-40bd-b3d9-ba74e3600434
+    - at: 2026-06-10T03:03:06.223514313-03:00
+      commit: 399c9c9
+      change:
+        - state:done
+      editor: 916f64b7-607a-40bd-b3d9-ba74e3600434
+completion-summary: 'Followed the task''s RECOMMENDATION: kept both highlight and select as two tools, made both persistent + replace-on-call, and removed the flash timer entirely. Refactored the two handlers into a single apply_persistent(args, move_cursor) helper (replace-on-call lives in one place): it calls M.clear_persistent() then sets BrailleSelect extmarks for each block; select passes move_cursor=true (cursor to top of top-most block + selection_exceeds_window warning), highlight passes false (cursor untouched, never warns). Deleted FLASH_TIMEOUT_MS, M._flash_generation, the vim.defer_fn auto-clear block, and the entire ns_flash/braille_flash namespace + BrailleFlash highlight group (ensure_highlight_groups now only links BrailleSelect->Visual). clear and the passive <C-l> observer were already namespace-correct (they clear ns_select, which both tools now use). Updated tool descriptions, PROTOCOL.md 6.4 (now ''persistent highlight (no cursor move)'') and 6.5, and the clear description (''created by highlight or select''). DIVERGENCE FROM LISTED FILES: also updated plugin/README.md (Passive <C-l> section + layout line) and the braille-architecture domain-knowledge doc''s highlights bullet, since both made now-false claims about BrailleFlash/auto-clear-timer and the domain doc is injected into every braille task via tm claim; committed them alongside the change. All 6 plugin specs pass on NeoVim 0.9.5; highlight_spec now asserts highlight creates a persistent mark without moving the cursor and that a second call replaces the previous marks (replace-on-call).'
 ---
 # Make `highlight` persistent (drop the auto-flash); highlight tools replace-on-call
 
