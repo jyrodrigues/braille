@@ -1,7 +1,7 @@
 ---
 id: "00029"
 title: Improve the architecture diagram (PROTOCOL.md §1 + :Braille handoff)
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -17,6 +17,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T03:30:02.649059637-03:00
+      commit: 7129d66
+      change:
+        - claimed
+      editor: be61d2fd-01ec-429b-8ae0-89ab5a5eea00
 ---
 # Improve the architecture diagram (PROTOCOL.md §1)
 
