@@ -1,7 +1,7 @@
 ---
 id: "00041"
 title: 'braille-server: HTTP router — 5 endpoints, envelope passthrough (internal/server/router.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00035"
 blocked-by:
@@ -25,6 +25,20 @@ history:
       change:
         - claimed
       editor: 3e3df52c-59b0-4265-9c6e-1ad31f7e4c78
+    - at: 2026-06-10T04:40:21.572858449-03:00
+      commit: 3f6e8f8
+      change:
+        - state:done
+      editor: 3e3df52c-59b0-4265-9c6e-1ad31f7e4c78
+completion-summary: |-
+    Ported server/braille_server/app.py to Go as internal/server/router.go: a NewRouter(state, *nvimrpc.Client, *slog.Logger) http.Handler wiring the 5 PROTOCOL.md §4 endpoints (GET /health, POST /register, POST /deregister, GET /tools, POST /call) over State (state.go) and the nvim connector, owning no tool logic (invariant #1) and relaying manifest()/dispatch() verbatim.
+
+    Divergences from the task body / Python source, all intentional per go-migration-findings.md §Architecture-notes:
+    - Uses a NORMAL concurrent net/http server via http.ServeMux with method-qualified patterns + a '/' catch-all 404. Dropped the Python single-threaded HTTPServer and forced 'Connection: close' (those are pynvim/asyncio set_wakeup_fd artifacts). The single-socket serialization the contract still needs is provided by nvimrpc.Client's own mutex, so concurrent /calls are safe and just queue. Connection: close is NOT forced.
+    - Handlers are methods on a Router struct (not module funcs); kept individually testable by injecting nvim through an internal luaExecutor interface (newRouter takes the interface; NewRouter takes the concrete *nvimrpc.Client). A panic-recovering middleware turns unexpected failures into a clean 500 internal_error JSON.
+    - Synthesized envelopes reuse internal/protocol (Err(no_active_instance/bad_request/internal_error)); the dispatch envelope and manifest list are passed through verbatim as the decoded map[string]any/[]any (no reshaping, so unknown fields and disabled tools survive). The simple HTTP-layer bad_request/404/500 shapes ({ok,error}) are kept distinct from the envelope-shaped ones, exactly as app.py does.
+
+    router_test.go (28 tests, pass under -race) mirrors server/tests/test_app.py: a scripted fakeNvim (luaExecutor), table handler tests for every §4/§5 envelope, slog-buffer INFO-logging assertions, full httptest.Server round-trips (all endpoints, unknown-path 404, malformed-JSON 400, content-type), a recoverer 500 test, NewRouter-with-real-client /health, and the keep-alive starvation analogue (a /health is served promptly while a /call is parked inside ExecLua). Reused scriptedClock from state_test.go; renamed two handler tests to avoid collisions with the existing state-level tests. go build ./... and go test ./... are green.
 ---
 Port `server/braille_server/app.py` (the thin HTTP router, PROTOCOL.md §4/§5) to Go on top of
 `internal/server/state.go` (S1) and `internal/nvimrpc` (NV). Read both source files and
