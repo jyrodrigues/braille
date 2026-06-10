@@ -1,7 +1,7 @@
 ---
 id: "00025"
 title: Idle-watch should actively probe a registered instance's liveness
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -17,6 +17,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T02:53:26.602719328-03:00
+      commit: 8c795ea
+      change:
+        - claimed
+      editor: b003061b-7425-47a3-ab8f-314a52b14936
 ---
 # Idle-watch should actively probe a registered instance's liveness
 
