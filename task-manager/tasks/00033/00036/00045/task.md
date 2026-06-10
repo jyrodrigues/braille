@@ -1,7 +1,7 @@
 ---
 id: "00045"
 title: 'braille-mcp: envelope→prose translation (internal/shim/translate.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00036"
 blocked-by:
@@ -24,6 +24,12 @@ history:
       change:
         - claimed
       editor: 28611a87-3088-4489-9b6b-418eb9f0a3cd
+    - at: 2026-06-10T04:16:18.684395514-03:00
+      commit: 05febb6
+      change:
+        - state:done
+      editor: 28611a87-3088-4489-9b6b-418eb9f0a3cd
+completion-summary: 'Ported server.py''s pure translation logic to internal/shim/translate.go: RenderEnvelope(env, tool, host, port) -> (text, isError), errorText/warningText maps (verbatim §5.3/§5.4 copy keyed by protocol.Code* constants), DisabledMarker const, renderWarnings, jsonBlock, formatError, and the M3 helpers unreachableReason(cfg)/noInstanceReason(). Table-driven translate_test.go covers plain-ok, warning-rides-along, edit_conflict-with-diff (+missing-diff fallback), all 7 fatal codes'' exact prose, unknown-error-generic, unknown-warning-passthrough, and the two reason helpers. Divergences from the body, all behavior-preserving: (1) maps are unexported Go-idiomatic errorText/warningText rather than ERROR_TEXT/WARNING_TEXT — only the string *values* are the contract surface; (2) placeholder substitution uses strings.NewReplacer ({host}/{port}/{tool}) instead of fmt, which is what gives Python str.format''s unused-placeholder tolerance; (3) jsonBlock uses a json.Encoder with SetEscapeHTML(false) to match Python''s ensure_ascii=False and avoid Go''s default <>&  escaping — note Go sorts map keys so the rendered JSON key order can differ from Python''s insertion order (valid JSON either way, Claude-facing only). gofmt/vet clean, go build ./... and full go test ./... pass.'
 ---
 Port the PURE translation logic from `mcp/braille_mcp/server.py` (`render_envelope`,
 `ERROR_TEXT`, `WARNING_TEXT`, the disabled marker, the diagnostic-tool reason strings) to Go as
