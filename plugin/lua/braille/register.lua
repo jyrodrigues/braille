@@ -94,6 +94,17 @@ end
 
 -- The `:Braille` body. Returns true on success, false (after notifying) on any failure.
 function M.enter()
+  -- Idempotent: if this instance already holds control, say so and stop. Releasing is an
+  -- explicit `:BrailleStop` (M.leave) — we never silently re-register or toggle off here,
+  -- which would risk an accidental disconnect (task 00027).
+  if require('braille').is_active() then
+    vim.notify(
+      'Braille: this instance is already the controlled one (:BrailleStop to release).',
+      vim.log.levels.INFO
+    )
+    return true
+  end
+
   local opts = config.get()
   local host, port = opts.host, opts.port
 
@@ -147,6 +158,36 @@ function M.enter()
   -- 6. Deregister on exit (best-effort).
   arm_deregister(host, port, servername)
 
+  return true
+end
+
+-- The `:BrailleStop` body: release control of this instance without quitting NeoVim.
+-- POSTs `/deregister {servername}` (idempotent server-side, §4.3), forgets the local active
+-- root, and clears the `BrailleRegister` augroup so the now-redundant `VimLeavePre`
+-- deregister no longer lingers (it is re-armed on the next `:Braille`). Returns true when it
+-- released control, false (with a notice) when this instance was not controlled.
+function M.leave()
+  if not require('braille').is_active() then
+    vim.notify('braille: this instance is not currently controlled.', vim.log.levels.INFO)
+    return false
+  end
+
+  local opts = config.get()
+  local servername = vim.v.servername
+
+  -- Best-effort deregister; the server's /deregister is idempotent, so a dead/absent daemon
+  -- is fine. Local state is cleared regardless of whether the POST reaches a live server.
+  if servername and servername ~= '' then
+    pcall(post, opts.host, opts.port, '/deregister', { servername = servername }, REGISTER_TIMEOUT_MS)
+  end
+
+  -- Forget the active root so path confinement / get_state fall back to the cwd default.
+  require('braille').clear_root()
+
+  -- Drop the VimLeavePre deregister; redundant now and re-armed (clear+recreate) on :Braille.
+  vim.api.nvim_create_augroup('BrailleRegister', { clear = true })
+
+  vim.notify('Braille: this instance is no longer controlled.', vim.log.levels.INFO)
   return true
 end
 
