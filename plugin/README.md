@@ -86,16 +86,15 @@ VM-side MCP overrides `BRAILLE_HOST`). Precedence and the full config table are 
 
 ## Passive `<C-l>` clear
 
-Persistent `select` highlights clear when the user presses `<C-l>`. This is observed via
-`vim.on_key` (a non-consuming observer registered once in `setup()`), **never** a mapping —
-so your normal `<C-l>` redraw / `:nohlsearch` behavior is completely untouched; Braille just
-piggybacks on it to drop its `BrailleSelect` extmarks. Persistent highlights also clear on
-`clear` and on the next `select`. Temporary `highlight` flashes live in a separate namespace
-and auto-clear on a timer — `<C-l>`/`clear` leave them alone.
+Persistent braille highlights (from both `highlight` and `select`) clear when the user
+presses `<C-l>`. This is observed via `vim.on_key` (a non-consuming observer registered once
+in `setup()`), **never** a mapping — so your normal `<C-l>` redraw / `:nohlsearch` behavior is
+completely untouched; Braille just piggybacks on it to drop its `BrailleSelect` extmarks.
+They also clear on `clear` and on the next `highlight`/`select` (replace-on-call) — there is
+no auto-clear timer, so marks stay put until something replaces or clears them.
 
-Highlight groups `BrailleSelect` (links to `Visual`) and `BrailleFlash` (links to `Search`)
-are defined with `default = true`, so your own `:highlight BrailleSelect …` wins; they're
-re-applied on `ColorScheme`.
+The highlight group `BrailleSelect` (links to `Visual`) is defined with `default = true`, so
+your own `:highlight BrailleSelect …` wins; it's re-applied on `ColorScheme`.
 
 ## Layout
 
@@ -114,7 +113,7 @@ plugin/
     ├── tools_reload.lua   ← reload handler (the only edit_conflict source)
     ├── paths.lua          ← root-relative path resolution + path_escape  [PROTOCOL §7]
     ├── buffers.lua        ← is_modified, disk/buffer lines, unsaved_diff, current_state
-    └── highlight.lua      ← extmark select/flash + <C-l> passive clear
+    └── highlight.lua      ← persistent extmark highlight/select + <C-l> passive clear
 ```
 
 ## Dispatch contract

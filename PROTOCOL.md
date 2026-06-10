@@ -397,9 +397,11 @@ top of the window, and move the cursor to `line_start`.
   `selection_exceeds_window`.
 - **result:** the state object.
 
-### 6.4 `highlight` — temporary flash
+### 6.4 `highlight` — persistent highlight (no cursor move)
 
-Flash one or more ranges, auto-clearing after a timeout. Ephemeral; does **not** persist.
+Persistently highlight one or more blocks via extmarks (`BrailleSelect` group). The marks
+stay put — there is **no** auto-clear timer — so the user can scroll and navigate while
+they remain. Unlike `select` (§6.5), `highlight` does **not** move the cursor.
 
 - **input_schema:**
   ```json
@@ -424,22 +426,31 @@ Flash one or more ranges, auto-clearing after a timeout. Ephemeral; does **not**
     "additionalProperties": false
   }
   ```
-- **semantics:** flash uses the `braille` extmark namespace (`BrailleFlash` group) and
-  auto-clears on a timer. Does not move the cursor.
+- **semantics:**
+  - Highlights use the `braille` extmark namespace (`BrailleSelect` group), shared with
+    `select`. They persist until replaced or cleared — there is no timer.
+  - **Replace-on-call:** every `highlight`/`select` first clears the previous persistent
+    braille highlights, then draws its own, so only the latest call's marks are visible.
+  - Does **not** move the cursor and never warns.
+  - Marks clear when the user presses `<C-l>` (observed passively via `vim.on_key`,
+    **never** a mapping), on the next `highlight`/`select`, or via `clear` (§6.6).
 - **result:** the state object.
 
-### 6.5 `select` — persistent highlight
+### 6.5 `select` — persistent highlight (moves cursor)
 
 Persistently highlight one or more blocks via extmarks (`BrailleSelect` group), **not**
-real visual mode. Single and multi-block use extmarks uniformly.
+real visual mode. Single and multi-block use extmarks uniformly. Identical to `highlight`
+(§6.4) except `select` also moves the cursor.
 
 - **input_schema:** identical to `highlight` (§6.4).
 - **semantics:**
+  - **Replace-on-call:** first clears the previous persistent braille highlights, then
+    draws its own (same shared `braille` namespace as `highlight`). No timer.
   - Blocks are sorted by `start`; the cursor moves to the **top of the top-most block**.
   - If the span from the top of the first block to the bottom of the last exceeds the
     window height → warning `selection_exceeds_window`.
-  - Persistent highlights clear when the user presses `<C-l>` (observed passively via
-    `vim.on_key`, **never** a mapping), on the next `select`, or via `clear` (§6.6).
+  - Marks clear when the user presses `<C-l>` (observed passively via `vim.on_key`,
+    **never** a mapping), on the next `highlight`/`select`, or via `clear` (§6.6).
 - **result:** the state object.
 
 ### 6.6 `clear` — clear persistent highlights

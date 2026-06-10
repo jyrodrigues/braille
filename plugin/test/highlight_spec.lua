@@ -1,5 +1,6 @@
--- Headless assertions for the highlighting handlers (task 00010): highlight (flash),
--- select (persistent extmarks), clear, and the passive <C-l> persistent-clear observer.
+-- Headless assertions for the highlighting handlers: highlight and select (both
+-- persistent extmarks, replace-on-call), clear, and the passive <C-l> persistent-clear
+-- observer. The distinction tested: select moves the cursor, highlight does not.
 -- Run by run.sh against a fixture dir containing src/big.lua (100 lines). Exits nonzero
 -- via `:cq` on failure; prints "ALL PASS" and exits 0 on success.
 
@@ -25,9 +26,8 @@ if not vim.json.encode(seen.clear.input_schema):match('"properties":{}') then
   return fail('clear input_schema.properties should encode as {}')
 end
 
--- Persistent extmarks live in the `braille` (select) namespace; flash in `braille_flash`.
+-- Both highlight and select draw persistent extmarks in the shared `braille` namespace.
 local ns_select = highlight.ns_select
-local ns_flash = highlight.ns_flash
 
 local function select_extmarks()
   local bufnr = vim.api.nvim_get_current_buf()
@@ -117,18 +117,35 @@ if not has_warning then
   return fail('a select taller than the window should warn selection_exceeds_window')
 end
 
--- 5. highlight (flash) uses the separate flash namespace, not the persistent one.
+-- 5. highlight is now PERSISTENT and shares the select namespace, but does NOT move the
+--    cursor. Park the cursor away from the block and confirm it stays put.
 rpc.dispatch('clear', {})
-local flashed = rpc.dispatch('highlight', { blocks = { { start = 20, ['end'] = 22 } } })
-if flashed.ok ~= true then
-  return fail('highlight (flash) envelope should be ok')
+vim.api.nvim_win_set_cursor(0, { 50, 0 })
+local hl = rpc.dispatch('highlight', { blocks = { { start = 20, ['end'] = 22 } } })
+if hl.ok ~= true then
+  return fail('highlight envelope should be ok')
 end
-local bufnr = vim.api.nvim_get_current_buf()
-if #vim.api.nvim_buf_get_extmarks(bufnr, ns_flash, 0, -1, {}) ~= 1 then
-  return fail('highlight should add a flash extmark in the flash namespace')
+if #select_extmarks() ~= 1 then
+  return fail('highlight should create 1 persistent extmark in the braille namespace, got ' .. #select_extmarks())
 end
-if #select_extmarks() ~= 0 then
-  return fail('highlight (flash) must not create persistent extmarks')
+if vim.api.nvim_win_get_cursor(0)[1] ~= 50 then
+  return fail('highlight must not move the cursor, but it moved to ' .. vim.api.nvim_win_get_cursor(0)[1])
+end
+
+-- 6. Replace-on-call: a second highlight/select clears the previous marks before drawing
+--    new ones, so only the latest call's marks survive (no timer involved).
+local replaced = rpc.dispatch('select', { blocks = { { start = 30, ['end'] = 31 }, { start = 60, ['end'] = 61 } } })
+if replaced.ok ~= true then
+  return fail('replace-on-call select envelope should be ok')
+end
+local marks2 = select_extmarks()
+if #marks2 ~= 2 then
+  return fail('replace-on-call should leave only the latest 2 marks, got ' .. #marks2)
+end
+local rows2 = { marks2[1][2], marks2[2][2] }
+table.sort(rows2)
+if not (rows2[1] == 29 and rows2[2] == 59) then
+  return fail('after replace, extmarks should anchor at rows 29 and 59, got ' .. rows2[1] .. ' and ' .. rows2[2])
 end
 
 io.stdout:write('ALL PASS\n')

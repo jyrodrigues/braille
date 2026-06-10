@@ -2,15 +2,17 @@
 -- plus the passive <C-l> persistent-clear observer.
 --
 -- All highlighting uses EXTMARKS, never real Vim visual mode (decision: extmarks for
--- both single and multi-block, since Vim has only one true visual selection). Two
--- namespaces keep the lifetimes independent:
---   * `braille`       — persistent `select` highlights (BrailleSelect). Cleared by
---                       `clear`, by the next `select`, and passively by <C-l>.
---   * `braille_flash` — temporary `highlight` flashes (BrailleFlash). Auto-cleared on a
---                       timer; never touched by `clear`/<C-l>.
--- A separate flash namespace is what lets `clear` (§6.6) remove *only* the persistent
--- BrailleSelect extmarks while leaving an in-flight flash alone. See PROTOCOL.md §6.4
--- (highlight), §6.5 (select), §6.6 (clear), and the braille-architecture domain doc.
+-- both single and multi-block, since Vim has only one true visual selection). Both
+-- `highlight` and `select` are PERSISTENT and REPLACE-ON-CALL: every call first clears
+-- the previous braille marks, then draws its own, so only the latest call is visible.
+-- They share one namespace:
+--   * `braille` — persistent BrailleSelect extmarks for both highlight and select.
+--                 Cleared by `clear`, by the next highlight/select, and passively by <C-l>.
+-- The only difference between the two tools is cursor movement: `select` moves the cursor
+-- to the top of the top-most block (and warns when the span exceeds the window);
+-- `highlight` leaves the cursor where it is. There is no auto-clear timer anymore — marks
+-- stay put until something replaces or clears them. See PROTOCOL.md §6.4 (highlight),
+-- §6.5 (select), §6.6 (clear), and the braille-architecture domain doc.
 
 local tools = require('braille.tools')
 local buffers = require('braille.buffers')
@@ -18,28 +20,18 @@ local paths = require('braille.paths')
 
 local M = {}
 
--- Persistent (select) and temporary (flash) extmark namespaces, plus the observer
--- namespace for the passive <C-l> handler.
+-- The shared persistent-highlight extmark namespace, plus the observer namespace for
+-- the passive <C-l> handler.
 local ns_select = vim.api.nvim_create_namespace('braille')
-local ns_flash = vim.api.nvim_create_namespace('braille_flash')
 local ns_onkey = vim.api.nvim_create_namespace('braille_onkey')
 
 M.ns_select = ns_select
-M.ns_flash = ns_flash
 
--- How long a flash stays on screen before it auto-clears (PROTOCOL.md §6.4).
-local FLASH_TIMEOUT_MS = 1500
-
--- Monotonic flash generation: each `highlight` call bumps it so a stale auto-clear
--- timer never wipes a *newer* flash (it clears only when its generation still matches).
-M._flash_generation = 0
-
--- Link the BrailleFlash/BrailleSelect groups to sensible, user-overridable defaults.
--- `default = true` means a user's own `:highlight BrailleSelect ...` wins and survives.
--- Re-applied on ColorScheme because `:colorscheme` clears highlight groups, which would
--- otherwise drop our links and make persistent highlights silently invisible.
+-- Link the BrailleSelect group to a sensible, user-overridable default. `default = true`
+-- means a user's own `:highlight BrailleSelect ...` wins and survives. Re-applied on
+-- ColorScheme because `:colorscheme` clears highlight groups, which would otherwise drop
+-- our link and make persistent highlights silently invisible.
 local function ensure_highlight_groups()
-  vim.api.nvim_set_hl(0, 'BrailleFlash', { link = 'Search', default = true })
   vim.api.nvim_set_hl(0, 'BrailleSelect', { link = 'Visual', default = true })
 end
 
@@ -107,10 +99,14 @@ function M.clear_persistent()
   end
 end
 
--- highlight(args={blocks, path?}) — TEMPORARY flash (PROTOCOL.md §6.4). Optionally open
--- `path` first, drop BrailleFlash extmarks for each block in the flash namespace, and
--- schedule an auto-clear after FLASH_TIMEOUT_MS. Does not move the cursor, never warns.
-local function highlight_handler(args)
+-- Shared replace-on-call core for both highlight and select (PROTOCOL.md §6.4/§6.5).
+-- Optionally opens `path`, clears the previous persistent braille highlights everywhere
+-- (replace-on-call), then adds BrailleSelect extmarks for every block in the current
+-- buffer. When `move_cursor` is true (select) the cursor moves to the top of the top-most
+-- block (min start); if the full span (min start .. max end) is taller than the window it
+-- warns selection_exceeds_window so Claude knows the human cannot see the whole span at
+-- once. When false (highlight) the cursor is left untouched and no warning is produced.
+local function apply_persistent(args, move_cursor)
   args = args or {}
   local ok, err = open_if_path(args)
   if ok == nil then
@@ -120,42 +116,7 @@ local function highlight_handler(args)
   local bufnr = vim.api.nvim_get_current_buf()
   local line_count = vim.api.nvim_buf_line_count(bufnr)
 
-  -- Start a fresh flash: clear any prior flash in this buffer and bump the generation.
-  vim.api.nvim_buf_clear_namespace(bufnr, ns_flash, 0, -1)
-  M._flash_generation = M._flash_generation + 1
-  local generation = M._flash_generation
-
-  for _, block in ipairs(args.blocks or {}) do
-    local s, e = block_bounds(block, line_count)
-    set_block_extmark(bufnr, ns_flash, 'BrailleFlash', s, e, line_count)
-  end
-
-  vim.defer_fn(function()
-    -- Only clear if no newer flash has superseded us, and the buffer still exists.
-    if M._flash_generation == generation and vim.api.nvim_buf_is_valid(bufnr) then
-      vim.api.nvim_buf_clear_namespace(bufnr, ns_flash, 0, -1)
-    end
-  end, FLASH_TIMEOUT_MS)
-
-  return { result = buffers.current_state(), warnings = {} }
-end
-
--- select(args={blocks, path?}) — PERSISTENT highlight (PROTOCOL.md §6.5). Optionally
--- open `path`, clear previous persistent highlights, then add BrailleSelect extmarks for
--- every block. The cursor moves to the top of the top-most block (min start). If the
--- full span (min start .. max end) is taller than the window, warns selection_exceeds_window
--- so Claude knows the human cannot see the whole intended selection at once.
-local function select_handler(args)
-  args = args or {}
-  local ok, err = open_if_path(args)
-  if ok == nil then
-    return { error = err }
-  end
-
-  local bufnr = vim.api.nvim_get_current_buf()
-  local line_count = vim.api.nvim_buf_line_count(bufnr)
-
-  -- A new select supersedes the previous persistent highlights (everywhere).
+  -- Replace-on-call: a new highlight/select supersedes the previous marks (everywhere).
   M.clear_persistent()
 
   local top, bottom
@@ -171,7 +132,7 @@ local function select_handler(args)
   end
 
   local warnings = {}
-  if top ~= nil then
+  if move_cursor and top ~= nil then
     -- Cursor to the top of the top-most block (blocks sorted by start -> min start).
     vim.api.nvim_win_set_cursor(0, { top, 0 })
     local span = bottom - top + 1
@@ -183,8 +144,22 @@ local function select_handler(args)
   return { result = buffers.current_state(), warnings = warnings }
 end
 
+-- highlight(args={blocks, path?}) — PERSISTENT highlight that does NOT move the cursor
+-- (PROTOCOL.md §6.4). Replace-on-call; never warns.
+local function highlight_handler(args)
+  return apply_persistent(args, false)
+end
+
+-- select(args={blocks, path?}) — PERSISTENT highlight that moves the cursor to the top of
+-- the top-most block (PROTOCOL.md §6.5). Replace-on-call; warns selection_exceeds_window
+-- when the span is taller than the window.
+local function select_handler(args)
+  return apply_persistent(args, true)
+end
+
 -- clear(args={}) — remove all persistent BrailleSelect extmarks (PROTOCOL.md §6.6).
--- Leaves any in-flight flash untouched (separate namespace). Returns current state.
+-- The explicit fallback when no further highlight/select will replace the marks.
+-- Returns current state.
 local function clear_handler(_args)
   M.clear_persistent()
   return { result = buffers.current_state(), warnings = {} }
@@ -244,24 +219,29 @@ local function blocks_schema()
 end
 
 tools.register('highlight', {
-  description = 'Briefly flash one or more line ranges (blocks) in a file, auto-clearing '
-    .. 'after a moment. Ephemeral and non-persistent; does not move the cursor. Use to '
-    .. 'draw a quick eye to spans without a lasting selection.',
+  description = 'Persistently highlight one or more line ranges (blocks) in a file via '
+    .. 'extmarks, WITHOUT moving the cursor. The marks stay put until replaced or cleared — '
+    .. 'the user can scroll and navigate freely and they remain. Replace-on-call: each '
+    .. 'highlight/select first clears the previous braille highlights, so only the latest '
+    .. 'call is visible. Cleared by `clear`, by the next highlight/select, or when the user '
+    .. 'presses <C-l>. Use `select` instead when you also want the cursor moved to the marks.',
   input_schema = blocks_schema(),
   handler = highlight_handler,
 })
 
 tools.register('select', {
   description = 'Persistently highlight one or more line ranges (blocks) in a file via '
-    .. 'extmarks. Moves the cursor to the top of the top-most block. Warns if the full '
-    .. 'span is taller than the window. Cleared by `clear`, by the next `select`, or when '
-    .. 'the user presses <C-l>.',
+    .. 'extmarks, and move the cursor to the top of the top-most block. The marks stay put '
+    .. 'until replaced or cleared. Replace-on-call: each select/highlight first clears the '
+    .. 'previous braille highlights. Warns if the full span is taller than the window. '
+    .. 'Cleared by `clear`, by the next select/highlight, or when the user presses <C-l>. '
+    .. 'Use `highlight` instead when you do NOT want the cursor moved.',
   input_schema = blocks_schema(),
   handler = select_handler,
 })
 
 tools.register('clear', {
-  description = 'Clear all persistent braille highlights created by `select`.',
+  description = 'Clear all persistent braille highlights created by `highlight` or `select`.',
   input_schema = {
     type = 'object',
     properties = vim.empty_dict(), -- forces a JSON `{}` rather than `[]`
