@@ -1,5 +1,11 @@
 # braille-mcp
 
+> **Distribution note.** `braille-mcp` now ships as a **Go binary** built from
+> `cmd/braille-mcp` (logic in `internal/shim`). Build it from the repo root with
+> `make build` / `make install` / `go install ./cmd/...` — no `uv`, no Python. The Python
+> sources in this directory are **superseded** and will be removed in the cutover task; the
+> wire contract is unchanged. See the root [README.md](../README.md#quickstart).
+
 VM-side stdio MCP shim for Braille. Exposes curated MCP tools to Claude, re-fetches the
 live manifest over HTTP on every `list_tools`, forwards `call_tool` to `braille-server`,
 and translates the response envelope (especially the error/warning taxonomy) into clear
@@ -12,8 +18,7 @@ Configured by `BRAILLE_HOST` (host gateway IP from inside the VM) and `BRAILLE_P
 ## Run it directly
 
 ```sh
-uv sync
-BRAILLE_HOST=10.0.2.2 BRAILLE_PORT=8801 uv run braille-mcp
+BRAILLE_HOST=10.0.2.2 BRAILLE_PORT=8801 braille-mcp
 ```
 
 It speaks the MCP stdio protocol on stdin/stdout; all logs go to **stderr** (stdout is
@@ -48,8 +53,9 @@ Or as JSON in `.mcp.json` (project scope) / your Claude Code MCP settings:
 }
 ```
 
-If `braille-mcp` isn't on `PATH`, point `command` at the venv binary (e.g.
-`mcp/.venv/bin/braille-mcp`) or wrap it as `uv run --project /path/to/mcp braille-mcp`.
+If `braille-mcp` isn't on `PATH`, point `command` at the built binary by absolute path
+(e.g. `/path/to/braille/bin/braille-mcp` after `make build`, or the Go bin dir after
+`make install`).
 
 The shim re-fetches the live tool manifest on **every** `tools/list`, so toggling a tool
 with `:BrailleTools` on the host changes what Claude sees with no restart. When the host
@@ -60,9 +66,9 @@ connection.
 ## Tests
 
 ```sh
-uv run pytest
+make test                  # from the repo root; or: go test ./internal/shim/...
 ```
 
-The suite drives the shim against an `httpx.MockTransport` stub of `braille-server`,
-covering the manifest reflection and every error/warning branch of the
+The Go suite drives the shim against a stub `braille-server`, covering the manifest
+reflection and every error/warning branch of the
 [§5 taxonomy](../PROTOCOL.md#5-response-envelope--taxonomy).

@@ -87,12 +87,20 @@ Point your plugin manager at the repo's `plugin/` subdirectory and call `setup{}
 }
 ```
 
-The plugin auto-starts `braille-server`, so that console script must be on the `PATH`
-NeoVim sees (or point `setup({ server_cmd = ... })` at it). With `uv`:
+The plugin auto-starts `braille-server`, so that binary must be on the `PATH` NeoVim
+sees (or point `setup({ server_cmd = ... })` at it). Build it from the repo root with the
+Go toolchain — no `uv`, no Python:
 
 ```bash
-cd /path/to/braille/server && uv sync && uv tool install .   # exposes `braille-server`
+cd /path/to/braille
+make install                 # builds braille-server + braille-mcp into the Go bin dir
+# or: go install ./cmd/...   # same destination ($GOBIN, else $(go env GOPATH)/bin)
+# or: make build && cp bin/braille-server ~/.local/bin/   # any dir on PATH works
 ```
+
+`make install` drops **both** static binaries in the Go bin dir; ensure that dir (or
+wherever you placed `braille-server`) is on the `PATH` NeoVim sees. Only `braille-server`
+needs to be on the **host** — `braille-mcp` belongs in the **VM** (step 3).
 
 See **[plugin/README.md](plugin/README.md)** for `setup()` options (host/port/server_cmd/
 initial tool states), packer, and the `<C-l>` clear.
@@ -118,8 +126,9 @@ health-checks and auto-starts the daemon detached; you never run `braille-server
 
 ### 3. VM — register the MCP with Claude
 
-Find the host gateway IP as seen from the VM, then register `braille-mcp` (install it in the
-VM first: `cd mcp && uv tool install .`):
+Find the host gateway IP as seen from the VM, then register `braille-mcp` (build it in the
+VM first with the Go toolchain — `make install` or `go install ./cmd/braille-mcp`, and make
+sure the Go bin dir is on `PATH`):
 
 ```bash
 HOST_IP=$(ip route | awk '/default/ {print $3}')        # e.g. 10.0.2.2
@@ -223,8 +232,11 @@ braille/
 ├── PROTOCOL.md     ← the wire contract (shapes)
 ├── README.md       ← this file (overview)
 ├── TESTING.md      ← runbook + automated e2e
+├── Makefile        ← build / install / test / vet / fmt / clean
+├── cmd/            ← Go entry points: braille-server, braille-mcp
+├── internal/       ← Go implementation (server, shim, nvimrpc, protocol, config)
 ├── plugin/         ← braille.nvim (Lua, host) — see plugin/README.md
-├── server/         ← braille-server (Python, host)
-├── mcp/            ← braille-mcp (Python, VM)
+├── server/         ← braille-server — original Python (superseded by the Go build; removed in cutover)
+├── mcp/            ← braille-mcp — original Python (superseded by the Go build; removed in cutover)
 └── test/           ← e2e.sh + fake_mcp_client.py
 ```

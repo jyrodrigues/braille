@@ -1,0 +1,63 @@
+# GoReleaser config for cross-platform release artifacts of Braille's two static
+# binaries. Optional convenience for tagged releases — day-to-day builds use the
+# Makefile (`make build` / `make install`). Validate with `goreleaser check` and
+# cut a snapshot with `goreleaser release --snapshot --clean`.
+#
+# Binary names match the old Python console scripts, so the plugin's default
+# `setup({server_cmd = "braille-server"})` keeps working. braille-server runs on the
+# HOST; braille-mcp runs inside the VM next to Claude (see README.md for placement).
+version: 2
+
+project_name: braille
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: braille-server
+    main: ./cmd/braille-server
+    binary: braille-server
+    env:
+      - CGO_ENABLED=0          # fully static: no libc, drops onto any same-OS/arch box
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+  - id: braille-mcp
+    main: ./cmd/braille-mcp
+    binary: braille-mcp
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+# One archive per OS/arch carrying both binaries, since a full deployment needs
+# braille-server on the host and braille-mcp in the VM.
+archives:
+  - id: braille
+    ids:
+      - braille-server
+      - braille-mcp
+    name_template: "braille_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    files:
+      - README.md
+      - PROTOCOL.md
+      - LICENSE*
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+release:
+  draft: true
