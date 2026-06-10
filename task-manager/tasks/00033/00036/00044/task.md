@@ -1,7 +1,7 @@
 ---
 id: "00044"
 title: 'braille-mcp: HTTP client to braille-server (internal/shim/client.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00036"
 blocked-by:
@@ -19,6 +19,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:07:24.343668553-03:00
+      commit: eee5dc7
+      change:
+        - claimed
+      editor: 185e865e-a697-41e0-a9e2-42897bf593af
 ---
 Port `mcp/braille_mcp/client.py` to Go: the VM-side HTTP client to braille-server. Read the
 source + `task-manager/tasks/00021/00030/go-migration-findings.md`. It speaks the two endpoints

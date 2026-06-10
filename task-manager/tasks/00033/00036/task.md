@@ -2,7 +2,7 @@
 id: "00036"
 title: Phase 3 — braille-mcp (VM shim) in Go
 description: 'Port the VM-side stdio MCP shim: HTTP client to the server, envelope→prose translation, and Go MCP SDK wiring with dynamic tool lists.'
-state: ready
+state: in-progress
 priority: 1
 parent: "00033"
 history:
