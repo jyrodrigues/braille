@@ -93,12 +93,12 @@ Go toolchain — no `uv`, no Python:
 
 ```bash
 cd /path/to/braille
-make install                 # builds braille-server + braille-mcp into the Go bin dir
+just install                 # builds braille-server + braille-mcp into the Go bin dir
 # or: go install ./cmd/...   # same destination ($GOBIN, else $(go env GOPATH)/bin)
-# or: make build && cp bin/braille-server ~/.local/bin/   # any dir on PATH works
+# or: just build && cp bin/braille-server ~/.local/bin/   # any dir on PATH works
 ```
 
-`make install` drops **both** static binaries in the Go bin dir; ensure that dir (or
+`just install` drops **both** static binaries in the Go bin dir; ensure that dir (or
 wherever you placed `braille-server`) is on the `PATH` NeoVim sees. Only `braille-server`
 needs to be on the **host** — `braille-mcp` belongs in the **VM** (step 3).
 
@@ -127,7 +127,7 @@ health-checks and auto-starts the daemon detached; you never run `braille-server
 ### 3. VM — register the MCP with Claude
 
 Find the host gateway IP as seen from the VM, then register `braille-mcp` (build it in the
-VM first with the Go toolchain — `make install` or `go install ./cmd/braille-mcp`, and make
+VM first with the Go toolchain — `just install` or `go install ./cmd/braille-mcp`, and make
 sure the Go bin dir is on `PATH`):
 
 ```bash
@@ -235,7 +235,7 @@ braille/
 ├── README.md       ← this file (overview)
 ├── TESTING.md      ← manual runbook
 ├── go.mod, go.sum  ← single Go module `braille`
-├── Makefile        ← build / install / test / vet / fmt / clean
+├── justfile        ← build / install / test / vet / fmt / clean
 ├── .goreleaser.yaml← static release builds for both binaries
 ├── cmd/            ← Go entry points: braille-server, braille-mcp
 ├── internal/       ← Go implementation (server, shim, nvimrpc, protocol, config)

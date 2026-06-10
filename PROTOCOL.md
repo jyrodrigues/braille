@@ -652,7 +652,7 @@ braille/
 ├── PROTOCOL.md            ← this file (the contract)
 ├── README.md              ← overview, links here
 ├── go.mod, go.sum         ← single Go module `braille` (two binaries below)
-├── Makefile               ← build / install / clean the two binaries
+├── justfile               ← build / install / clean the two binaries
 ├── plugin/                ← braille.nvim (Lua, host)
 │   ├── README.md
 │   └── lua/braille/       ← rpc.lua, tools.lua, paths.lua, buffers.lua, highlight.lua, …

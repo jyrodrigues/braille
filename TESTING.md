@@ -81,7 +81,7 @@ coverage lives in the package unit suites:
 ### Run it
 
 ```bash
-go test ./...          # or: make test
+go test ./...          # or: just test
 ```
 
 `ok` for every package means green. Add `-v` to see the integration tests by name (and
@@ -156,14 +156,14 @@ toolchain — no `uv`, no Python:
 
 ```bash
 cd /path/to/braille
-make install                 # builds braille-server + braille-mcp into the Go bin dir
+just install                 # builds braille-server + braille-mcp into the Go bin dir
 # or: go install ./cmd/...   # same destination ($GOBIN, else $(go env GOPATH)/bin)
 # or point the plugin at a built binary instead:
-#   make build               # writes ./bin/braille-server + ./bin/braille-mcp
+#   just build               # writes ./bin/braille-server + ./bin/braille-mcp
 #   require('braille').setup({ server_cmd = "/path/to/braille/bin/braille-server" })
 ```
 
-`make install` drops **both** static binaries (names unchanged from the old Python console
+`just install` drops **both** static binaries (names unchanged from the old Python console
 scripts, so the `server_cmd` default still works); ensure that dir is on the `PATH` NeoVim
 sees. Only `braille-server` needs to be on the **host** — `braille-mcp` belongs in the VM
 (step 4). You never run `braille-server` by hand — `:Braille` starts it detached, keeps it a
@@ -207,7 +207,7 @@ curl -s http://127.0.0.1:8801/health
 
 ### 4. VM — register the MCP with Claude Code
 
-Inside the VM, build `braille-mcp` with the Go toolchain (`make install` or
+Inside the VM, build `braille-mcp` with the Go toolchain (`just install` or
 `go install ./cmd/braille-mcp`, and make sure the Go bin dir is on `PATH`), then find the
 host gateway IP (the address the VM reaches the host on):
 

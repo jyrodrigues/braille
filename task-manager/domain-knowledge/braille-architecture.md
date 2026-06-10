@@ -98,7 +98,7 @@ Each hop has one job:
 
 - **Daemon is auto-managed, never hand-run.** The plugin starts it detached when `/health` fails; it is single-instance (pidfile/port check, so two `:Braille` calls never spawn two servers) and self-terminates after `--idle-timeout` (default 300s) with no registered/reachable instance. Re-registration resets the clock. Evidence: `internal/server/daemon.go`.
 
-- **One Go module, two static binaries.** A single `go.mod` (module `braille`) builds `braille-server` (`cmd/braille-server`) and `braille-mcp` (`cmd/braille-mcp`) via `go build ./cmd/...` (or `make install`); the binary *names* match the plugin's `server_cmd` default, so nothing on the Lua side changed. Load-bearing deps: the official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`) for the shim and a msgpack codec (`github.com/vmihailenco/msgpack/v5`) for the own NeoVim connector; the host↔nvim wire format is hand-framed msgpack-RPC, not a third-party nvim client.
+- **One Go module, two static binaries.** A single `go.mod` (module `braille`) builds `braille-server` (`cmd/braille-server`) and `braille-mcp` (`cmd/braille-mcp`) via `go build ./cmd/...` (or `just install`); the binary *names* match the plugin's `server_cmd` default, so nothing on the Lua side changed. Load-bearing deps: the official Go MCP SDK (`github.com/modelcontextprotocol/go-sdk`) for the shim and a msgpack codec (`github.com/vmihailenco/msgpack/v5`) for the own NeoVim connector; the host↔nvim wire format is hand-framed msgpack-RPC, not a third-party nvim client.
 
 ## Competing Patterns
 

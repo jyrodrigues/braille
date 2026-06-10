@@ -1,6 +1,6 @@
 # GoReleaser config for cross-platform release artifacts of Braille's two static
 # binaries. Optional convenience for tagged releases — day-to-day builds use the
-# Makefile (`make build` / `make install`). Validate with `goreleaser check` and
+# justfile (`just build` / `just install`). Validate with `goreleaser check` and
 # cut a snapshot with `goreleaser release --snapshot --clean`.
 #
 # Binary names match the old Python console scripts, so the plugin's default
