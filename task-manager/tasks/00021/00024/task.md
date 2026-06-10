@@ -1,7 +1,7 @@
 ---
 id: "00024"
 title: Host-side 'who is connected' diagnostic (braille-server --status + register logging)
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 blocked-by:
@@ -21,6 +21,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T02:44:36.456084388-03:00
+      commit: 677fa51
+      change:
+        - claimed
+      editor: d25e911a-26a2-4eb5-8b64-72de1ef9077f
 ---
 # Host-side "who is connected" diagnostic (operator visibility)
 
