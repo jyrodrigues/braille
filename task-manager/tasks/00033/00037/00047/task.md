@@ -1,7 +1,7 @@
 ---
 id: "00047"
 title: 'Integration & test-parity sweep: live nvim e2e + audit vs Python suites'
-state: in-progress
+state: done
 priority: 1
 parent: "00037"
 blocked-by:
@@ -27,6 +27,25 @@ history:
       change:
         - claimed
       editor: 74492293-dcd5-49e3-9748-ff7fb86aba92
+    - at: 2026-06-10T05:11:05.961537899-03:00
+      commit: 580a07d
+      change:
+        - state:done
+      editor: 74492293-dcd5-49e3-9748-ff7fb86aba92
+completion-summary: |-
+    Added the cross-cutting integration layer and a full parity audit; no production Go code changed (the port was already at parity).
+
+    DELIVERED:
+    - internal/server/integration_test.go: live-nvim e2e (TestLiveNvimManifestAndGetStateThroughFullChain) drives a REAL headless nvim 0.9.5 + the real braille.nvim plugin through the whole host chain (net/http -> Router -> nvimrpc msgpack-RPC -> plugin Lua -> envelope); asserts /tools live manifest + /call get_state returns a §6.0 state object with root=cwd. t.Skip-gated on nvim binary + rpc.lua (verified: runs+passes here, skips cleanly when nvim absent). Plus TestLiveNvimConcurrentCallsAllSucceed.
+    - internal/shim/integration_test.go: full VM<->host chain with ZERO Python — shim Client/fetchTools/dispatch over real HTTP to the real braille-server relaying real msgpack-RPC to a fake nvim. Proves the manifest + the envelope taxonomy (ok / warning / edit_conflict+diff / tool_disabled / tool_unknown) survive both hops, plus end-to-end concurrent servicing (TestFullChainServesConcurrentClients).
+    - coverage-map.md artifact: every Python test (test_app.py/test_daemon.py/test_shim.py) mapped to its Go test. No silent gaps.
+
+    DIVERGENCES FROM THE TASK BODY:
+    - Part 1 found the unit suites were ALREADY at full behavioral parity, so the only real GAP to fill was the live-nvim e2e (Part 2). No missing unit tests needed adding.
+    - Part 4 (concurrency/non-starvation) was already locked in by router_test.go::TestConcurrentCallDoesNotStarveOtherClient; rather than duplicate it I reinforced it at the integration boundary in both new files and noted the mapping in the coverage map.
+    - Two Python tests are INTENTIONALLY not ported (documented in the artifact): test_http_response_forces_connection_close and test_real_attach_through_serve_forever_thread are pynvim/asyncio (set_wakeup_fd / ThreadingHTTPServer) artifacts the Go architecture eliminated by construction; their observable concern is covered by the concurrency + live-nvim tests.
+
+    VERIFICATION: go test ./... green; go test -race clean; gofmt clean; live test confirmed to both run-and-pass (nvim present) and skip-clean (nvim absent). No parity bugs found in production code.
 ---
 Cross-cutting verification that the Go port matches the Python behavior end-to-end. Depends on
 the full server (S4/00043) and shim (M3/00046). Read the three Python test files (the parity
