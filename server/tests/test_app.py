@@ -20,10 +20,12 @@ Run: `uv run pytest` from `server/`.
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 
@@ -357,6 +359,57 @@ def test_http_malformed_json_400(http_server):
         status, body = exc.code, json.loads(exc.read())
     assert status == 400
     assert body == {"ok": False, "error": "bad_request"}
+
+
+# ── Keep-alive / single-thread starvation (task 00023) ────────────────────────────
+
+
+def test_http_response_forces_connection_close(http_server):
+    """Every response must carry `Connection: close` and the server must drop the socket.
+
+    With HTTP/1.1 keep-alive the single serving thread would loop in `handle()` reading the
+    next request off this same socket; forcing close makes each request a short-lived
+    connection so the thread returns to accept the next client. We verify the header is sent
+    and that `recv` then returns EOF promptly (the server closed) rather than blocking.
+    """
+    base, _ = http_server
+    parsed = urlparse(base)
+    with socket.create_connection((parsed.hostname, parsed.port), timeout=5) as sock:
+        sock.sendall(b"GET /health HTTP/1.1\r\nHost: braille\r\n\r\n")
+        sock.settimeout(5)
+        data = b""
+        while True:
+            chunk = sock.recv(4096)  # EOF here proves the server closed (no keep-alive park)
+            if not chunk:
+                break
+            data += chunk
+    text = data.decode("latin-1")
+    assert "Connection: close" in text
+    assert '"ok": true' in text  # the body was actually delivered
+
+
+def test_idle_keepalive_connection_does_not_starve_new_client(http_server):
+    """A held-open client connection must not block a concurrent client on the one thread.
+
+    This is the task-00023 starvation repro: client A connects, gets one response, and keeps
+    its socket open. On the buggy keep-alive path the single thread parks in `handle()` on
+    A's socket, so client B's request is accepted at the TCP layer but never served and times
+    out. With `Connection: close` the thread frees up after A's response, so B succeeds
+    promptly. (B's `urlopen` timeout turns a regression into a failure, not a hang.)
+    """
+    base, _ = http_server
+    parsed = urlparse(base)
+    a = socket.create_connection((parsed.hostname, parsed.port), timeout=5)
+    try:
+        a.sendall(b"GET /health HTTP/1.1\r\nHost: braille\r\n\r\n")
+        a.settimeout(5)
+        assert a.recv(4096), "client A never got its response"  # A has been served
+        # B must be serviced even though A's socket is still open on the client side.
+        status, body = _get(base, "/health")
+        assert status == 200
+        assert body == {"ok": True, "active": True}
+    finally:
+        a.close()
 
 
 # ── Live nvim integration (skipped until the plugin's rpc.lua exists) ─────────────

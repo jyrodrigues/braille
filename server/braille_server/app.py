@@ -17,6 +17,17 @@ thread, where the attach raises and every `/tools`/`/call` reports disconnected.
 on the main thread is also correct for a single shared nvim socket (concurrent `exec_lua`
 on one socket is itself unsafe).
 
+Because that one thread serves everything, connections must not be held open. Under HTTP/1.1
+keep-alive (the default), `BaseHTTPRequestHandler.handle()` loops `handle_one_request()` and
+BLOCKS reading the next request off the same socket — so a single *idle* persistent
+connection (e.g. the VM shim's pooled httpx connection) would park the only serving thread
+and stop new connections from being accepted at all (a concurrent host-side `curl /health`
+would connect at the TCP layer but never get a byte). Every response therefore forces
+`Connection: close` (`self.close_connection = True` + the header) so each request is a
+short-lived connection and the thread returns to the accept loop immediately. The shim just
+reconnects per call — free at host-local volume — and this preserves the single-thread /
+main-thread invariant above (still **not** a `ThreadingHTTPServer`).
+
 Error discipline (PROTOCOL.md §4, §5.3): expected conditions never 500. No active
 instance → `no_active_instance` envelope; a dead socket → clear the slot and report the
 same; malformed JSON / bad body → 400 `bad_request`; only an unexpected crash → 500
@@ -146,13 +157,22 @@ class _BrailleHandler(BaseHTTPRequestHandler):
     nvim: NvimClient
 
     server_version = "braille-server/0.1"
+    # HTTP/1.1 for proper status lines / Content-Length framing, but every response forces
+    # `Connection: close` (see `_send` and the module docstring): the single serving thread
+    # must never park on a keep-alive socket waiting for that client's next request.
     protocol_version = "HTTP/1.1"
 
     def _send(self, status: int, payload: Dict[str, Any]) -> None:
         body = json.dumps(payload).encode("utf-8")
+        # Force a fresh connection per response so `handle()` does not loop on this socket:
+        # one parked keep-alive connection would otherwise starve all other clients on the
+        # single serving thread (see module docstring). The flag stops the server-side loop;
+        # the header tells the client (httpx reconnects transparently).
+        self.close_connection = True
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
