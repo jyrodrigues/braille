@@ -2,77 +2,100 @@
 
 Two ways to test the whole system:
 
-- **[Automated end-to-end](#automated-end-to-end-teste2esh)** — `test/e2e.sh` drives all
-  three components headless on `127.0.0.1` and asserts the happy path plus every failure
-  mode. Run this first; it proves the wiring without a VM or a human.
+- **[Automated tests](#automated-tests-go-test-)** — `go test ./...` is the harness. Two
+  integration tests drive the real Go chain headless on `127.0.0.1` and assert the happy
+  path plus the full envelope taxonomy; the unit suites cover daemon lifecycle, single-
+  instance handoff, and every error code. Run this first; it proves the wiring without a VM
+  or a human.
 - **[Manual runbook](#manual-runbook-the-real-setup)** — the real setup, where a
-  VM-sandboxed Claude drives a NeoVim a human is watching on the host. The automated
-  harness stands in the VM↔host boundary with `127.0.0.1`; this section is how that maps
-  to an actual VM, and how to reproduce the happy path and each failure drill by hand.
+  VM-sandboxed Claude drives a NeoVim a human is watching on the host. The automated tests
+  stand in the VM↔host boundary with `127.0.0.1`; this section is how that maps to an
+  actual VM, and how to reproduce the happy path and each failure drill by hand.
 
 The wire contract behind all of it is [`PROTOCOL.md`](PROTOCOL.md); the architecture and
 rationale are in `task-manager/domain-knowledge/braille-architecture.md`.
 
 ---
 
-## Automated end-to-end (`test/e2e.sh`)
+## Automated tests (`go test ./...`)
 
 ### What it proves
 
-`test/e2e.sh` exercises the **real** path on every tool call — nothing is mocked except the
-VM boundary (which becomes `127.0.0.1`):
+The suite exercises the **real** Go code on every hop — nothing is mocked except the VM
+boundary (which becomes `127.0.0.1`) and, where noted, the leaf NeoVim. Two integration
+tests carry the end-to-end weight; the rest are package unit suites.
+
+**`internal/shim/integration_test.go` — the full VM↔host shim chain.** The VM-side shim
+talks real HTTP to a real Go `braille-server`, which talks real msgpack-RPC to a fake nvim:
 
 ```
-fake_mcp_client.py → braille-mcp (stdio/MCP) → HTTP → braille-server → pynvim → nvim + braille.nvim
+shim.fetchTools / dispatch → HTTP (the VM↔host boundary) → server.Router → nvimrpc.Client → fake nvim (msgpack-RPC over a unix socket)
 ```
 
-`test/fake_mcp_client.py` stands in for Claude: it spawns the real `braille-mcp`, does the
-real MCP stdio handshake, runs one `list-tools` or `call`, and prints the result as one
-JSON line. So the harness tests the MCP layer, not just the HTTP hop.
+It wires the genuine shim, HTTP hop, router, and connector together; only the leaf NeoVim
+is a stand-in (a minimal msgpack-RPC server answering the two Lua entry points). It proves
+`list_tools` carries the live manifest with disabled markers intact, a `get_state` envelope
+renders to Claude-facing prose across both hops, the whole error/warning taxonomy
+(`selection_exceeds_window`, `edit_conflict` + diff, `tool_disabled`, `tool_unknown`)
+survives the wire with its exact prose, and many concurrent clients are all serviced. No
+real NeoVim needed, so it runs everywhere.
 
-It runs in three phases:
+**`internal/server/integration_test.go` — the live-nvim host chain.** The other leaf: this
+exercises the whole host-side Go chain against a **real** headless NeoVim with the real
+`braille.nvim` plugin loaded:
 
-- **Phase A — happy path + reachability errors.** Auto-start the daemon via `:Braille`;
-  assert `/health` is `ok` + `active:true`; then through the MCP layer: `list_tools`
-  reflects the manifest and a live `:BrailleTools` toggle, `get_state` returns the open
-  file/cursor/root, `open`/`goto` move the viewport (with the too-tall
-  `selection_exceeds_window` warning), `select` of multiple blocks lands the cursor at the
-  top of the first block, `<C-l>` clears persistent highlights, and a dirty buffer makes
-  `reload` refuse with `edit_conflict` + diff until `force=true`. Then the two reachability
-  errors: a dead instance → `no_active_instance`; the daemon down → `server_unreachable`.
-- **Phase B — idle self-termination.** A daemon started with `--idle-timeout 2` and no
-  registered instance exits on its own.
-- **Phase C — single active instance.** A second `:Braille` revokes the first and retargets
-  `/tools` + `/call` to the second instance (the revoke message names the first's cwd).
+```
+HTTP (net/http) → server.Router → nvimrpc.Client (msgpack-RPC) → plugin Lua → envelope
+```
+
+It is the only test that runs the real msgpack-RPC connector against a real NeoVim, so it
+catches contract drift the fake-nvim tests cannot (wire encoding of `exec_lua` args, decode
+of the live manifest/state, the §6.0 state shape the plugin emits). It spawns
+`nvim --headless --listen <sock>` with the plugin on the runtimepath and `setup({})` run,
+then asserts `manifest()`/`get_state` and concurrent calls through the full chain.
+
+Between the two, every hop — MCP shim translation, HTTP, msgpack-RPC, and the real plugin —
+is proven; each integration test replaces the opposite leaf with a stand-in. The remaining
+coverage lives in the package unit suites:
+
+- **Daemon lifecycle** (`internal/server/daemon_test.go`): single-instance pidfile lock,
+  per-port pidfile path, idle self-termination, and exit-zero when the port is already
+  served.
+- **Single active instance** (`state_test.go`, `router_test.go`): register replaces +
+  revokes the previous, a dead socket clears the slot, and `/tools` + `/call` retarget the
+  newest instance — the same handoff the manual runbook's Phase C drill triggers by hand.
+- **Reachability + envelope passthrough** (`router_test.go`): `no_active_instance` when
+  nothing is registered, the server synthesizes/relays envelopes verbatim, bad bodies are
+  `bad_request`, and a panicking handler becomes a `500`.
+- **Connector** (`internal/nvimrpc`), **config precedence** (`internal/config`), and the
+  **envelope wire shapes** (`internal/protocol`) each have their own focused suites.
 
 ### Prerequisites
 
-- `nvim` (0.9.5) and `curl` on `PATH`.
-- The server and MCP virtualenvs built with `uv` (the harness uses their binaries directly):
-
-  ```bash
-  cd server && uv sync && cd ..
-  cd mcp    && uv sync && cd ..
-  ```
-
-  This creates `server/.venv/bin/braille-server` and `mcp/.venv/bin/python`, which the
-  harness expects. The plugin needs no build — it runs straight from `plugin/` on the
-  runtimepath.
+- The **Go toolchain** (the module targets the version in `go.mod`). No `uv`, no Python.
+- `nvim` (0.9.5) on `PATH` for the live-nvim integration test. It is skip-gated: with no
+  `nvim` binary (or no `plugin/lua/braille/rpc.lua`) that one test self-skips and the rest
+  of the suite still runs and passes. The plugin needs no build — it runs straight from
+  `plugin/` on the runtimepath.
 
 ### Run it
 
 ```bash
-test/e2e.sh
+go test ./...          # or: make test
 ```
 
-Exit `0` and a final `=== SUMMARY: 46 passed, 0 failed ===` / `e2e PASSED` mean green. Any
-failure prints `FAIL <id> …` to stderr and the script exits `1`; a missing prerequisite
-exits `2`. The harness isolates the daemon's pidfile/log under a temp `XDG_CACHE_HOME` and
-always cleans up its spawned nvims, daemons, and temp dirs on exit, so it never touches your
-real `~/.cache` or a long-running daemon.
+`ok` for every package means green. Add `-v` to see the integration tests by name (and
+whether the live-nvim test ran or skipped):
 
-> The harness picks free ports per phase and a headless window height at runtime, so it is
-> safe to run repeatedly and in parallel with a real session on the default port `8801`.
+```bash
+go test ./internal/server -run TestLiveNvim -v     # the real-NeoVim chain
+go test ./internal/shim   -run TestFullChain -v     # the full VM↔host shim chain
+```
+
+> The integration tests pick free ports and unix sockets per run and clean up every nvim,
+> server, and temp dir they spawn, so the suite is safe to run repeatedly and in parallel
+> with a real session on the default port `8801` — it never touches your `~/.cache` or a
+> long-running daemon.
 
 ---
 
@@ -84,7 +107,7 @@ watching. The pieces and where they run:
 | Component       | Runs on | Role                                                                |
 |-----------------|---------|---------------------------------------------------------------------|
 | `braille.nvim`  | host    | the plugin in your NeoVim; owns the tools; `:Braille` / `:BrailleTools` |
-| `braille-server`| host    | HTTP daemon; auto-started by the plugin; routes to NeoVim via pynvim   |
+| `braille-server`| host    | HTTP daemon; auto-started by the plugin; routes to NeoVim via its own msgpack-RPC connector (`internal/nvimrpc`) |
 | `braille-mcp`   | VM      | MCP shim next to Claude; talks HTTP to the host over `BRAILLE_HOST:PORT` |
 
 The host project directory and the VM's view of it must be the **same project mounted at
@@ -128,18 +151,23 @@ by `plugin/plugin/braille.lua` as soon as the dir is on the runtimepath.
 ### 2. Host — make `braille-server` runnable
 
 The plugin auto-starts the daemon by running `server_cmd` (default `braille-server`), so
-that console script must be on the `PATH` NeoVim sees. With `uv`:
+that binary must be on the `PATH` NeoVim sees. Build it from the repo root with the Go
+toolchain — no `uv`, no Python:
 
 ```bash
-cd /path/to/braille/server && uv sync
-# then either install it on PATH, e.g.:
-uv tool install .            # exposes `braille-server`
-# …or point the plugin at the venv binary instead:
-#   require('braille').setup({ server_cmd = "/path/to/braille/server/.venv/bin/braille-server" })
+cd /path/to/braille
+make install                 # builds braille-server + braille-mcp into the Go bin dir
+# or: go install ./cmd/...   # same destination ($GOBIN, else $(go env GOPATH)/bin)
+# or point the plugin at a built binary instead:
+#   make build               # writes ./bin/braille-server + ./bin/braille-mcp
+#   require('braille').setup({ server_cmd = "/path/to/braille/bin/braille-server" })
 ```
 
-You never run `braille-server` by hand — `:Braille` starts it detached, keeps it a single
-instance, and lets it self-terminate when idle.
+`make install` drops **both** static binaries (names unchanged from the old Python console
+scripts, so the `server_cmd` default still works); ensure that dir is on the `PATH` NeoVim
+sees. Only `braille-server` needs to be on the **host** — `braille-mcp` belongs in the VM
+(step 4). You never run `braille-server` by hand — `:Braille` starts it detached, keeps it a
+single instance, and lets it self-terminate when idle.
 
 ### 3. Host — open NeoVim at the project root and run `:Braille`
 
@@ -179,7 +207,9 @@ curl -s http://127.0.0.1:8801/health
 
 ### 4. VM — register the MCP with Claude Code
 
-Inside the VM, find the host gateway IP (the address the VM reaches the host on):
+Inside the VM, build `braille-mcp` with the Go toolchain (`make install` or
+`go install ./cmd/braille-mcp`, and make sure the Go bin dir is on `PATH`), then find the
+host gateway IP (the address the VM reaches the host on):
 
 ```bash
 ip route | awk '/default/ {print $3}'      # typical default-route gateway, e.g. 10.0.2.2
@@ -195,8 +225,7 @@ curl -s http://<host-gateway-ip>:8801/health
 If that hangs or refuses: the daemon isn't running (run `:Braille` on the host), the port
 isn't forwarded/open across the VM boundary, or `BRAILLE_HOST` is wrong.
 
-Register `braille-mcp` with Claude Code (it must be installed in the VM — `cd mcp && uv tool
-install .`):
+Register `braille-mcp` with Claude Code:
 
 ```bash
 claude mcp add braille \
@@ -245,17 +274,20 @@ When in doubt about state, ask Claude to call `get_state` — it's always enable
 the open file, cursor, visible range, root, the `modified` flag, and any buffer-vs-disk
 `unsaved_diff`.
 
-### How the harness maps to this setup
+### How the automated tests map to this setup
 
-| Real setup (this runbook)                    | `test/e2e.sh` stand-in                              |
+| Real setup (this runbook)                    | `go test ./...` stand-in                            |
 |----------------------------------------------|-----------------------------------------------------|
-| Claude in the VM                             | `test/fake_mcp_client.py` (real MCP stdio handshake)|
+| Claude in the VM                             | `internal/shim` driving the real `fetchTools`/`dispatch` |
 | `BRAILLE_HOST` = host gateway IP             | `BRAILLE_HOST=127.0.0.1` (no VM boundary)           |
-| You opening NeoVim and running `:Braille`    | a headless `nvim` calling `require('braille.register').enter()` |
-| Default port `8801`                          | a fresh free port per phase                         |
-| You watching highlights/viewport move        | assertions on `get_state` + extmark counts          |
+| You opening NeoVim and running `:Braille`    | `internal/server/integration_test.go` spawning a headless `nvim` with the plugin + `setup({})` |
+| The plugin's real handlers / state shape     | the live-nvim test's real plugin; the shim test's fake-nvim leaf for the hops below it |
+| Default port `8801`                          | a fresh free port + unix socket per run             |
+| You watching highlights/viewport move        | assertions on the `get_state` envelope crossing the chain |
+| The single-active-instance handoff           | `state_test.go` / `router_test.go` register-replaces-and-revokes |
 | The shared project mount                     | a generated fixture dir both sides resolve against  |
 
 Everything from registration through every tool call and every failure code runs over the
-same code in both; the only thing the harness does not exercise is the physical VM↔host
-network, which `127.0.0.1` replaces.
+same Go code in both; the only thing the tests do not exercise is the physical VM↔host
+network, which `127.0.0.1` replaces, and (in the shim test) the leaf NeoVim, which the
+live-nvim test covers against the real plugin.
