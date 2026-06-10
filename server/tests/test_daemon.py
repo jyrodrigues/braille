@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 import socket
 import threading
+import time
+import urllib.request
 
 import pytest
 
@@ -26,6 +28,7 @@ from braille_server.daemon import (
     _health_ok,
     _pidfile_path,
     _print_status,
+    _probe_active_liveness,
     _should_self_terminate,
     _socket_reachable,
     _status_path,
@@ -153,6 +156,67 @@ def test_should_self_terminate_only_when_no_active_and_expired():
     assert _should_self_terminate(state, 2.0) is True  # gone again → idle expired
 
 
+# ── Idle-watch liveness probe (task 00025) ────────────────────────────────────────
+
+
+def _live_unix_socket(path: str) -> socket.socket:
+    """Bind+listen an AF_UNIX socket at `path`, so `_socket_reachable` sees a live listener."""
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(path)
+    listener.listen(1)
+    return listener
+
+
+def test_probe_clears_a_dead_registered_socket():
+    """A registered instance whose socket no longer answers is cleared by the probe."""
+    state = ServerState()
+    state.register("/run/gone.sock", "/proj")  # nothing is listening there
+    assert state.active is not None
+    _probe_active_liveness(state)
+    assert state.active is None  # dead socket → slot cleared, so idle reaping can proceed
+
+
+def test_probe_keeps_a_live_registered_socket(tmp_path):
+    """A registered instance with a live socket is left registered."""
+    sock_path = str(tmp_path / "nvim.sock")
+    listener = _live_unix_socket(sock_path)
+    try:
+        state = ServerState()
+        state.register(sock_path, "/proj")
+        _probe_active_liveness(state)
+        assert state.active is not None  # live → kept
+        assert state.active.servername == sock_path
+    finally:
+        listener.close()
+
+
+def test_probe_is_a_noop_when_no_instance():
+    """No registered instance → the probe does nothing and never raises."""
+    state = ServerState()
+    _probe_active_liveness(state)  # must not raise
+    assert state.active is None
+
+
+def test_probe_does_not_reset_idle_clock_for_live_instance(tmp_path):
+    """A successful liveness probe is NOT user activity: it must not touch the idle clock.
+
+    Otherwise an idle-but-alive instance would keep resetting the clock and, once it finally
+    died, the daemon would wait a full extra idle-timeout from the last probe rather than
+    from the last real reach.
+    """
+    sock_path = str(tmp_path / "nvim.sock")
+    listener = _live_unix_socket(sock_path)
+    try:
+        now = {"t": 0.0}
+        state = ServerState(clock=lambda: now["t"])
+        state.register(sock_path, "/proj")  # touches at t=0
+        now["t"] = 5.0
+        _probe_active_liveness(state)  # live → kept, but must NOT reset the clock
+        assert state.idle_seconds() == 5.0  # measured from the register, not the probe
+    finally:
+        listener.close()
+
+
 # ── Host-operator status file & `--status` (task 00024) ───────────────────────────
 
 
@@ -270,6 +334,51 @@ def test_main_self_terminates_when_idle(cache_home):
     runner.join(timeout=15)
     assert not runner.is_alive(), "daemon did not self-terminate within 15s"
     assert rc == [0]
+
+
+def test_main_self_terminates_after_registered_instance_dies(cache_home, tmp_path):
+    """The orphan-reap path (task 00025): register an instance, then kill its socket with
+    NO further /tools or /call. The idle-watch liveness probe clears the silently-dead slot
+    and the daemon self-terminates within the idle-timeout. (Previously the slot stayed
+    'active' forever and the daemon never reaped itself, pinning the port.)"""
+    sock_path = str(tmp_path / "nvim.sock")
+    listener = _live_unix_socket(sock_path)
+    port = _free_port()
+    rc: list[int] = []
+    runner = threading.Thread(
+        target=lambda: rc.append(
+            main(["--host", "127.0.0.1", "--port", str(port), "--idle-timeout", "1"])
+        ),
+        daemon=True,
+    )
+    runner.start()
+    try:
+        # Wait for the daemon to bind, then register the (live) instance over HTTP.
+        for _ in range(100):
+            if _health_ok("127.0.0.1", port):
+                break
+            time.sleep(0.05)
+        assert _health_ok("127.0.0.1", port), "daemon did not start"
+
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/register",
+            data=json.dumps({"servername": sock_path, "cwd": "/proj"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=2) as resp:  # noqa: S310 (localhost)
+            assert resp.status == 200
+
+        # The instance "dies": close its socket. No /deregister, no further reaches.
+        listener.close()
+
+        # Within ~one idle interval the probe clears the slot; within the idle-timeout the
+        # daemon self-terminates — even though Claude never called again.
+        runner.join(timeout=15)
+        assert not runner.is_alive(), "daemon did not self-terminate after instance died"
+        assert rc == [0]
+    finally:
+        listener.close()
 
 
 def test_main_exits_zero_when_port_already_served(cache_home):

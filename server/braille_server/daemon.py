@@ -19,8 +19,10 @@ process:
 - **Idle self-termination (§8).** A background watcher checks every ~10s; once **no**
   instance is registered/reachable for `--idle-timeout` seconds (default 300) the process
   shuts down cleanly. Any `/register` or successful reach of the instance resets the clock
-  (handled in `state.py`); a registered instance keeps the daemon alive, and a dead socket
-  is cleared reactively by `/tools`/`/call` (then the idle clock runs and reaps the daemon).
+  (handled in `state.py`); a registered instance keeps the daemon alive. A dead socket is
+  cleared both reactively (a failed `/tools`/`/call`) and proactively (each watcher tick
+  probes the registered socket and clears the slot if it's gone); either way the idle clock
+  then runs and reaps the daemon even if Claude never calls again.
 
 `main()` returns the process exit code (`0` on a clean run or a no-op duplicate launch).
 """
@@ -352,11 +354,47 @@ def _health_ok(host: str, port: int, timeout: float = 0.5) -> bool:
 def _should_self_terminate(state: ServerState, idle_timeout: float) -> bool:
     """True when there is no registered instance and the idle clock has expired.
 
-    A registered instance (even one whose socket later dies silently) keeps the daemon
-    alive; the dead-socket case is cleared reactively by `/tools`/`/call`, after which
-    `active` is `None` and the clock — last reset at that instance's last reach — runs out.
+    A registered instance keeps the daemon alive; its slot is cleared either reactively by
+    a failed `/tools`/`/call` or proactively by the idle-watch liveness probe
+    (`_probe_active_liveness`), after which `active` is `None` and the clock — last reset at
+    that instance's last reach — runs out and this returns True.
     """
     return state.active is None and state.idle_seconds() >= idle_timeout
+
+
+def _probe_active_liveness(state: ServerState) -> None:
+    """If an instance is registered, verify its socket still answers; clear the slot if not.
+
+    Without this, a NeoVim that quit/crashed without `POST /deregister` is only noticed
+    *reactively* on the next `/tools`/`/call` that fails to reach it. If Claude never calls
+    again the slot stays "active" forever and the daemon never reaps itself (orphan process
+    pinning the port). Probing here makes detection proactive: once the slot is cleared,
+    `_should_self_terminate` takes over unchanged.
+
+    Why a raw socket connect and **not** pynvim: this runs on the idle-watch *background*
+    thread, but a fresh `pynvim.attach` installs asyncio signal handlers (`set_wakeup_fd`)
+    that only work on the main thread (see `app.py`'s docstring), so a worker-thread attach
+    raises for the wrong reason and would false-positive a *live* instance as dead. Reusing
+    the cached main-thread connection for an off-thread `exec_lua` is likewise unsafe
+    (concurrent use of one nvim socket). `_socket_reachable` is a plain AF_UNIX `connect()`
+    — thread-safe, and more authoritative than an `os.stat` of the socket path because a
+    crash can leave a stale socket *file* that no longer accepts a connection (ECONNREFUSED).
+
+    Deliberately does NOT `touch()` the idle clock on success: a liveness probe is not user
+    activity. A registered+reachable instance already keeps the daemon alive
+    (`_should_self_terminate` requires `active is None`), so touching would buy nothing while
+    it lives and would only push back the reap once it dies (the clock should reflect the
+    last *real* reach, not the last probe).
+    """
+    active = state.active
+    if active is None:
+        return
+    if not _socket_reachable(active.servername):
+        state.clear()
+        logger.info(
+            "active instance socket unreachable on idle-watch — cleared servername=%s",
+            active.servername,
+        )
 
 
 def _idle_watch(
@@ -365,9 +403,10 @@ def _idle_watch(
     stop: threading.Event,
     idle_timeout: float,
 ) -> None:
-    """Background loop: shut the server down once it has been idle past the timeout."""
+    """Background loop: probe the registered instance, then shut down once idle past the timeout."""
     interval = min(_MAX_CHECK_INTERVAL, max(_MIN_CHECK_INTERVAL, idle_timeout / 2.0))
     while not stop.wait(interval):
+        _probe_active_liveness(state)  # clear a silently-dead instance before checking idle
         if _should_self_terminate(state, idle_timeout):
             logger.info(
                 "no active instance for >=%ss — self-terminating", idle_timeout
