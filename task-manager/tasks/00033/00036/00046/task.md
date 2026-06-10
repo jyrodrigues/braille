@@ -1,7 +1,7 @@
 ---
 id: "00046"
 title: 'braille-mcp: MCP server wiring with Go SDK — dynamic tools, stdio, main (internal/shim/mcp.go + cmd/braille-mcp)'
-state: in-progress
+state: done
 priority: 1
 parent: "00036"
 blocked-by:
@@ -26,6 +26,21 @@ history:
       change:
         - claimed
       editor: c024bb66-792a-4650-8f34-f5cbde41ed01
+    - at: 2026-06-10T04:24:54.273522985-03:00
+      commit: 26a56a0
+      change:
+        - state:done
+      editor: c024bb66-792a-4650-8f34-f5cbde41ed01
+completion-summary: |-
+    Wired internal/shim onto the official Go MCP SDK (github.com/modelcontextprotocol/go-sdk v1.6.1) using approach A (receiving middleware), per the findings doc's recommendation. BuildServer registers one AddReceivingMiddleware that intercepts tools/list (returns the live catalog via fetchTools) and tools/call (forwards any name via dispatch), passing initialize/ping/etc through to the SDK defaults. Serve runs it over &mcp.StdioTransport{}. Ported server.py's fetch_tools/diagnose/dispatch/build_server/main into internal/shim/mcp.go; cmd/braille-mcp/main.go reads config.FromEnv, builds the client, pins log output to stderr (stdout is the transport), and serves.
+
+    Key implementation notes / divergences from the body:
+    - Capability advertisement: since we register NO static tools (catalog is computed live in middleware), the server wouldn't infer the 'tools' capability — set ServerOptions{HasTools:true} so initialize advertises it. This is the one non-obvious bit the body didn't mention.
+    - Middleware fully synthesizes both responses and never calls next for tools/list|tools/call, so the SDK's built-in unknown-tool check never fires (we forward arbitrary names, invariant #1). No AddTool/RemoveTools, so no list_changed notifications and the visible name set stays stable across toggles (the key regression).
+    - Version: added an exported package var shim.Version (default 'dev'); main propagates its -X main.version into it so the MCP Implementation advertises a real version.
+    - go.mod: pulling the SDK auto-bumped the go directive 1.23 -> 1.25.0 (the SDK requires go>=1.25); builds/tests fine on the installed toolchain. New direct dep + 7 indirect, go.sum updated, go mod tidy clean.
+
+    Tests (internal/shim/mcp_test.go, 17 cases, all green): full-catalog-incl-disabled, disabled-keeps-name-gains-marker, NAME-SET-STABLE-ACROSS-TOGGLE, disconnected/unreachable/empty -> sole braille_status diagnostic, dispatch forwards+renders, args-forwarded-untouched, server-unreachable-no-crash, braille_status reports state (connected lists only enabled tools; unreachable reports reason), and TWO end-to-end tests that connect a real MCP client to BuildServer over mcp.NewInMemoryTransports() and exercise ListTools + CallTool (proves capability advertisement + middleware interception, not just helpers in isolation). Render-copy assertions stay in translate_test.go (M2). stdout-only-protocol is structurally guaranteed (only writes are log->stderr and the transport) rather than asserted. Full-stdio handshake test left to Phase 4/T1 as the body allows.
 ---
 Wire the VM-side stdio MCP shim onto the official Go MCP SDK
 (`github.com/modelcontextprotocol/go-sdk/mcp`, v1.6.x), using the M1 HTTP client and M2
