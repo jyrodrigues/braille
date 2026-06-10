@@ -1,7 +1,7 @@
 ---
 id: "00038"
 title: 'Go foundation: module, layout, shared internal/protocol + internal/config'
-state: in-progress
+state: done
 priority: 1
 parent: "00034"
 domains:
@@ -27,6 +27,26 @@ history:
       change:
         - claimed
       editor: bbd985bd-2fdd-4a08-8eee-60e1f5af504c
+    - at: 2026-06-10T03:56:47.841840188-03:00
+      commit: 389b54a
+      change:
+        - state:done
+      editor: bbd985bd-2fdd-4a08-8eee-60e1f5af504c
+completion-summary: |-
+    Go foundation stood up. MODULE PATH: 'braille' (local module) — there is no git remote configured, so per the task's decision point the local module path was chosen (not github.com/<owner>/braille). go.mod pins go 1.23 (>=1.22; toolchain present is 1.26.4). No external deps — entire foundation is stdlib.
+
+    Layout: cmd/braille-server, cmd/braille-mcp (version-printing placeholders, vet-clean, exit 0), internal/protocol, internal/config. Did NOT create internal/nvimrpc/server/shim placeholders (task said not required).
+
+    internal/protocol mirrors PROTOCOL.md §5–§6:
+    - envelope.go: Envelope{ok,result,warnings,error}. DIVERGENCE from the task's literal struct (which used error,omitempty): Error is *string and a custom MarshalJSON guarantees 'error' renders as JSON null when empty (matching Python's {"error": null}) and 'warnings' always renders as [] (never null) even for zero-value/decode-passthrough envelopes — not only via the OK()/Err() constructors. Verified Python emits keys in {ok,result,warnings,error} order (app.py) so struct order matches the golden bytes.
+    - codes.go: all §5.3 error codes (Code* consts) + §5.4 warning (Warn*). Used Code*/Warn* prefixes rather than Err* to avoid implying Go error values.
+    - state.go: State/Cursor/BufferEntry with exact §6.0 tags; nullable file/absolute_file/unsaved_diff are *string; visible_range is [2]int; buffer-entry file kept as string (task listed only the 3 top-level nullables).
+
+    internal/config: FromEnv ports client.py::Config.from_env + daemon.py::_env (BRAILLE_HOST/PORT, empty-string==unset, bad port->8801). Added BaseURL(). DIVERGENCE: introduced an unexported fromEnv(getenv func(string)string) seam (mirrors Python's env-injection) so tests are hermetic without mutating os.Environ; FromEnv() is the os.Getenv wrapper.
+
+    Build tooling: Makefile build/test/vet/fmt; bin/ added to .gitignore.
+
+    Verified: 'go build ./...', 'go vet ./...', 'gofmt -l .' clean, 'go test ./...' pass (protocol golden+round-trip+state-lossless, config defaults/overrides/empty-unset/bad-port/BaseURL); 'make build' produces both binaries which print '<name> dev' and exit 0. Did not touch Python, plugin/, or PROTOCOL.md.
 ---
 Foundation for the whole Go migration (parent tree 00033). Read the research artifact first:
 `task-manager/tasks/00021/00030/go-migration-findings.md`. Touch **no** Python and **no**
