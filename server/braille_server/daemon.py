@@ -34,8 +34,10 @@ import json
 import logging
 import os
 import signal
+import socket
 import sys
 import threading
+import time
 import urllib.request
 from http.server import HTTPServer
 from pathlib import Path
@@ -43,7 +45,7 @@ from typing import List, Optional
 
 from .app import create_server
 from .nvim_client import NvimClient
-from .state import ServerState
+from .state import ActiveInstance, ServerState
 
 logger = logging.getLogger("braille_server")
 
@@ -109,6 +111,15 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         dest="log_level",
         help="Log verbosity: debug|info|warning|error|critical (default: info).",
     )
+    parser.add_argument(
+        "--status",
+        action="store_true",
+        help=(
+            "Host-operator diagnostic: print the active instance "
+            "(servername, cwd, idle, live/dead socket) for --port and exit. "
+            "Reads the daemon's status file; never queries the VM-facing API."
+        ),
+    )
     return parser.parse_args(argv)
 
 
@@ -152,6 +163,116 @@ def setup_logging(level_name: str) -> None:
         root.addHandler(file_handler)
     except OSError:
         logger.debug("could not open logfile under %s; stderr only", _cache_dir())
+
+
+# ── Host-operator status file (`braille-server --status`) ─────────────────────────
+#
+# "Who is connected?" for the *host* operator. The active instance's identity
+# (`servername` socket path, `cwd`) must NEVER reach the VM (invariant #3 / PROTOCOL.md
+# §1, §7 — "no socket discovery"), so this is deliberately a host-only side channel:
+# the running daemon mirrors its `ActiveInstance` to a per-port file under the cache dir
+# on every register/clear (via `ServerState.on_change`), and a separate short-lived
+# `braille-server --status` invocation reads that file. No new HTTP surface is added, so
+# the VM-facing attack surface (`/tools`, `/call`) is unchanged — the chosen mechanism
+# over a `/status` endpoint, which the VM could reach (the server binds the host gateway
+# IP, not loopback) without a fragile source-address guard.
+
+
+def _status_path(port: int) -> Path:
+    """Per-*port* status file, mirroring the pidfile so it tracks the right daemon."""
+    return _cache_dir() / f"braille-server-{port}.status"
+
+
+def _write_status_file(path: Path, instance: Optional[ActiveInstance]) -> None:
+    """Mirror (or clear) the active-instance identity for `--status`. Best-effort.
+
+    Writes `{servername, cwd, registered_at}` atomically on register, removes the file on
+    clear/deregister. Bound as `ServerState.on_change`, so it runs on the request thread;
+    a failure here must never disturb request handling — hence the broad `OSError` guard.
+    """
+    try:
+        if instance is None:
+            path.unlink(missing_ok=True)
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(
+            {
+                "servername": instance.servername,
+                "cwd": instance.cwd,
+                "registered_at": instance.registered_at,
+            }
+        )
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        tmp.replace(path)  # atomic swap so a reader never sees a half-written file
+    except OSError:
+        logger.debug("could not update status file %s", path, exc_info=True)
+
+
+def _socket_reachable(servername: str, timeout: float = 0.5) -> bool:
+    """True iff the NeoVim `v:servername` (a host-local AF_UNIX socket) accepts a connect.
+
+    A raw connect — no pynvim import — mirrors the dead-socket detection elsewhere and lets
+    `--status` distinguish a live instance from one that exited without deregistering.
+    """
+    if not isinstance(servername, str) or not servername:
+        return False
+    if not hasattr(socket, "AF_UNIX"):  # non-POSIX host: can't probe a unix socket
+        return False
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.settimeout(timeout)
+        sock.connect(servername)
+        return True
+    except OSError:
+        return False
+    finally:
+        sock.close()
+
+
+def _print_status(port: int) -> int:
+    """Print the active-instance diagnostic for the host operator; always returns `0`.
+
+    Reads the per-port status file the running daemon maintains and probes the recorded
+    socket so a daemon that died (or an instance that vanished) reads as unreachable rather
+    than as falsely connected.
+    """
+    path = _status_path(port)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        raw = ""
+
+    data: Optional[dict] = None
+    if raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            data = parsed
+
+    if not data or not isinstance(data.get("servername"), str):
+        print("braille-server: no active instance is registered.")
+        return 0
+
+    servername = data["servername"]
+    cwd = data.get("cwd")
+    registered_at = data.get("registered_at")
+    reachable = _socket_reachable(servername)
+
+    print(f"servername: {servername}")
+    print(f"cwd:        {cwd}")
+    if isinstance(registered_at, (int, float)):
+        idle = max(0.0, time.time() - registered_at)
+        when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(registered_at))
+        print(f"registered: {when}")
+        print(f"idle:       {idle:.0f}s (since register)")
+    print(
+        "socket:     "
+        + ("reachable" if reachable else "unreachable (instance gone?)")
+    )
+    return 0
 
 
 # ── Single-instance guard (PROTOCOL.md §8) ────────────────────────────────────────
@@ -303,6 +424,12 @@ def run(
 def main(argv: Optional[List[str]] = None) -> int:
     """Start the daemon. Returns the process exit code (`0` for a clean / no-op run)."""
     args = parse_args(argv)
+
+    # `--status` is a short-lived host-operator query, not a daemon start: print the active
+    # instance from the status file and exit before any logging/lock/bind side effects.
+    if args.status:
+        return _print_status(args.port)
+
     setup_logging(args.log_level)
 
     # Already serving this port? Then we are redundant — exit without binding (§8).
@@ -318,15 +445,19 @@ def main(argv: Optional[List[str]] = None) -> int:
         logger.info("another braille-server is starting on port %d — exiting", args.port)
         return 0
 
+    status_path = _status_path(args.port)
     try:
-        state = ServerState()
+        # Mirror the active instance to the host-only status file on every register/clear.
+        state = ServerState(
+            on_change=lambda inst: _write_status_file(status_path, inst)
+        )
         nvim = NvimClient()
         try:
             server = create_server(state, nvim, host=args.host, port=args.port)
         except OSError as exc:
             if exc.errno == errno.EADDRINUSE:
                 logger.info("port %d already bound — exiting", args.port)
-                return 0
+                return 0  # another daemon owns the port (and its status file): leave it
             raise
         lock.write_pid()
         logger.info(
@@ -336,6 +467,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             args.idle_timeout,
         )
         run(server, state, nvim, idle_timeout=args.idle_timeout)
+        # Clean exit of the owning daemon: drop our stale identity so `--status` is honest.
+        _write_status_file(status_path, None)
         return 0
     finally:
         lock.release()

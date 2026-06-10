@@ -74,6 +74,7 @@ Each hop has exactly one job:
 | `--port`         | server flag      | env/default | Listen port (overrides `BRAILLE_PORT`).                        |
 | `--idle-timeout` | server flag      | `300` (sec) | Self-terminate after this many seconds with no live instance.  |
 | `--log-level`    | server flag      | `info`      | Log verbosity.                                                 |
+| `--status`       | server flag      | —           | Host-operator diagnostic: print the active instance and exit (§8). |
 
 - **Precedence:** explicit flag > environment variable > default.
 - The plugin holds the command used to spawn the daemon (`setup({server_cmd=...})`) and
@@ -507,6 +508,25 @@ sides.
 - **Dead-socket handling:** if the registered instance exits without `/deregister`, the
   next `/tools` or `/call` that fails to reach its socket clears the active slot and
   reports `no_active_instance` (never a 500).
+
+### Operator diagnostics (host-only — NOT part of the VM contract)
+
+These let a person on the **host** answer "which NeoVim instance / project is Braille
+driving?" without ever exposing instance identity to the VM. The active instance's
+`servername` (socket path) and `cwd` are host-only by invariant #3 — they are never served
+over the VM-facing `/tools` / `/call`, and there is no `/status` HTTP endpoint.
+
+- **`braille-server --status`:** a short-lived invocation that prints the active instance's
+  `servername`, `cwd`, idle seconds (since it registered), and whether its socket is
+  currently reachable; with none registered it says so. Exit `0`. It reads a host-only
+  **status file**, never the HTTP API — the daemon binds the host gateway IP (so a `/status`
+  endpoint would be reachable from the VM), so a file side channel keeps the VM-facing
+  surface unchanged.
+- **Status file:** `~/.cache/braille/braille-server-<port>.status` (`$XDG_CACHE_HOME` honored),
+  a JSON `{servername, cwd, registered_at}` the running daemon writes on register and removes
+  on deregister / dead-socket clear / clean shutdown. Per-port, mirroring the pidfile.
+- **Log lines:** register, deregister, and dead-socket clear are logged at `INFO` to
+  `~/.cache/braille/braille-server.log` with `servername` + `cwd`. The logfile is host-only.
 
 ---
 

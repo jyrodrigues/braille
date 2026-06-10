@@ -14,6 +14,7 @@ Run: `uv run pytest` from `server/`.
 
 from __future__ import annotations
 
+import json
 import socket
 import threading
 
@@ -24,11 +25,15 @@ from braille_server.daemon import (
     PidFileLock,
     _health_ok,
     _pidfile_path,
+    _print_status,
     _should_self_terminate,
+    _socket_reachable,
+    _status_path,
+    _write_status_file,
     main,
     parse_args,
 )
-from braille_server.state import ServerState
+from braille_server.state import ActiveInstance, ServerState
 
 
 @pytest.fixture
@@ -81,6 +86,12 @@ def test_args_empty_env_treated_as_unset(monkeypatch):
     args = parse_args([])
     assert args.host == "127.0.0.1"
     assert args.port == 8801
+
+
+def test_args_status_defaults_off_and_parses(monkeypatch):
+    monkeypatch.delenv("BRAILLE_PORT", raising=False)
+    assert parse_args([]).status is False
+    assert parse_args(["--status"]).status is True
 
 
 # ── Single-instance guard ─────────────────────────────────────────────────────────
@@ -140,6 +151,106 @@ def test_should_self_terminate_only_when_no_active_and_expired():
 
     state.deregister("/run/a")
     assert _should_self_terminate(state, 2.0) is True  # gone again → idle expired
+
+
+# ── Host-operator status file & `--status` (task 00024) ───────────────────────────
+
+
+def test_status_path_is_per_port(cache_home):
+    assert _status_path(8801) != _status_path(9001)
+    assert _status_path(8801).name == "braille-server-8801.status"
+
+
+def test_write_status_file_roundtrip_and_clear(tmp_path):
+    """Writing an instance persists its identity; writing None removes the file."""
+    path = tmp_path / "braille-server-8801.status"
+    inst = ActiveInstance(servername="/run/a.sock", cwd="/proj/a", registered_at=1700.0)
+    _write_status_file(path, inst)
+    assert json.loads(path.read_text()) == {
+        "servername": "/run/a.sock",
+        "cwd": "/proj/a",
+        "registered_at": 1700.0,
+    }
+    _write_status_file(path, None)  # clear
+    assert not path.exists()
+    _write_status_file(path, None)  # idempotent: clearing an absent file is fine
+    assert not path.exists()
+
+
+def test_state_on_change_mirrors_status_file(tmp_path):
+    """ServerState.on_change drives the status file on register/deregister/clear."""
+    path = tmp_path / "braille-server-8801.status"
+    state = ServerState(on_change=lambda inst: _write_status_file(path, inst))
+
+    state.register("/run/a.sock", "/proj/a")
+    assert json.loads(path.read_text())["servername"] == "/run/a.sock"
+
+    state.register("/run/b.sock", "/proj/b")  # switch → rewrites with the new identity
+    assert json.loads(path.read_text())["cwd"] == "/proj/b"
+
+    state.deregister("/run/other")  # no-op: not the active one → file untouched
+    assert path.exists()
+
+    state.deregister("/run/b.sock")  # actually clears → file removed
+    assert not path.exists()
+
+    state.register("/run/c.sock", "/proj/c")
+    assert path.exists()
+    state.clear()  # dead-socket path → file removed
+    assert not path.exists()
+
+
+def test_socket_reachable_true_for_live_socket_false_otherwise(tmp_path):
+    sock_path = str(tmp_path / "live.sock")
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(sock_path)
+    listener.listen(1)
+    try:
+        assert _socket_reachable(sock_path) is True
+        assert _socket_reachable(str(tmp_path / "nope.sock")) is False
+        assert _socket_reachable("") is False
+    finally:
+        listener.close()
+
+
+def test_print_status_no_instance(cache_home, capsys):
+    rc = _print_status(8801)  # no status file written yet
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "no active instance" in out.lower()
+
+
+def test_main_status_reports_live_instance(cache_home, capsys, tmp_path):
+    """`braille-server --status` prints the active instance with a reachable socket."""
+    sock_path = str(tmp_path / "nvim.sock")
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(sock_path)
+    listener.listen(1)
+    try:
+        _write_status_file(
+            _status_path(8801),
+            ActiveInstance(servername=sock_path, cwd="/proj/live", registered_at=1.0),
+        )
+        rc = main(["--status", "--port", "8801"])
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert sock_path in out
+        assert "/proj/live" in out
+        assert "idle:" in out
+        assert "reachable" in out and "unreachable" not in out
+    finally:
+        listener.close()
+
+
+def test_main_status_reports_dead_socket(cache_home, capsys):
+    """A registered identity whose socket is gone reads as unreachable, still exit 0."""
+    _write_status_file(
+        _status_path(8801),
+        ActiveInstance(servername="/run/gone.sock", cwd="/proj/x", registered_at=1.0),
+    )
+    rc = main(["--status", "--port", "8801"])
+    assert rc == 0
+    assert "unreachable" in capsys.readouterr().out
 
 
 # ── End-to-end main() ─────────────────────────────────────────────────────────────

@@ -41,10 +41,22 @@ class ServerState:
     `time.monotonic`) so the lifecycle's idle-timeout and its tests are deterministic.
     Every successful registration or reach of the instance `touch()`es it, resetting the
     idle countdown (PROTOCOL.md §8).
+
+    An optional `on_change(active)` callback fires whenever the slot *changes* (register,
+    or a deregister/clear that actually emptied it), passing the new `ActiveInstance` or
+    `None`. `daemon.py` uses it to mirror the identity to a host-only status file for
+    `braille-server --status`; it is invoked outside the lock (the single request thread is
+    the only writer, so there is no interleaving) and must not raise.
     """
 
-    def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        on_change: Optional[Callable[[Optional[ActiveInstance]], None]] = None,
+    ) -> None:
         self._clock = clock
+        self._on_change = on_change
         self._lock = threading.RLock()
         self._active: Optional[ActiveInstance] = None
         self._last_activity = clock()
@@ -53,6 +65,10 @@ class ServerState:
     def active(self) -> Optional[ActiveInstance]:
         with self._lock:
             return self._active
+
+    def _notify(self, active: Optional[ActiveInstance]) -> None:
+        if self._on_change is not None:
+            self._on_change(active)
 
     def register(self, servername: str, cwd: str) -> Optional[str]:
         """Make `servername` the sole active instance, revoking any previous.
@@ -67,7 +83,9 @@ class ServerState:
                 servername=servername, cwd=cwd, registered_at=time.time()
             )
             self._last_activity = self._clock()
-            return previous
+            new_active = self._active
+        self._notify(new_active)
+        return previous
 
     def deregister(self, servername: str) -> None:
         """Clear the slot iff `servername` is the active one. Idempotent otherwise.
@@ -75,13 +93,21 @@ class ServerState:
         Deregistering a non-active or unknown servername is a no-op (PROTOCOL.md §4.3).
         """
         with self._lock:
-            if self._active is not None and self._active.servername == servername:
+            changed = (
+                self._active is not None and self._active.servername == servername
+            )
+            if changed:
                 self._active = None
+        if changed:
+            self._notify(None)
 
     def clear(self) -> None:
         """Drop the active instance unconditionally (used when its socket is found dead)."""
         with self._lock:
+            changed = self._active is not None
             self._active = None
+        if changed:
+            self._notify(None)
 
     def touch(self) -> None:
         """Reset the idle clock — called on every successful reach of the instance."""

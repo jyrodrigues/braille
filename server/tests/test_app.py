@@ -20,6 +20,7 @@ Run: `uv run pytest` from `server/`.
 from __future__ import annotations
 
 import json
+import logging
 import socket
 import threading
 import urllib.error
@@ -144,6 +145,75 @@ def test_deregister_only_clears_matching_servername():
 def test_deregister_missing_servername_is_bad_request():
     state = ServerState()
     assert handle_deregister(state, {})[0] == 400
+
+
+# ── Host-operator INFO logging (task 00024) ───────────────────────────────────────
+
+
+class _CapturingHandler(logging.Handler):
+    """Collects messages straight off the `braille_server` logger.
+
+    Attached to the logger directly (not via `caplog`) so capture is independent of the
+    logger's `propagate` flag — `daemon.setup_logging()`, run by other tests in the
+    session, sets `propagate = False`, which would otherwise hide these records from the
+    root-level capture handler.
+    """
+
+    def __init__(self):
+        super().__init__(level=logging.INFO)
+        self.messages: list[str] = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+def _capture():
+    handler = _CapturingHandler()
+    logger = logging.getLogger("braille_server")
+    logger.addHandler(handler)
+    prev_level = logger.level
+    if logger.level == logging.NOTSET or logger.level > logging.INFO:
+        logger.setLevel(logging.INFO)
+    return handler, logger, prev_level
+
+
+def test_register_logs_identity_at_info():
+    """A register emits an INFO line carrying servername + cwd (operator visibility)."""
+    handler, logger, prev = _capture()
+    try:
+        handle_register(ServerState(), {"servername": "/run/a", "cwd": "/proj/a"})
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(prev)
+    line = next(m for m in handler.messages if "registered instance" in m)
+    assert "/run/a" in line and "/proj/a" in line
+
+
+def test_deregister_logs_only_on_actual_clear():
+    state = ServerState()
+    state.register("/run/a", "/proj/a")
+    handler, logger, prev = _capture()
+    try:
+        handle_deregister(state, {"servername": "/run/other"})  # no-op, no log
+        assert not any("deregistered instance" in m for m in handler.messages)
+        handle_deregister(state, {"servername": "/run/a"})  # real clear → logs
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(prev)
+    assert any("deregistered instance" in m for m in handler.messages)
+
+
+def test_dead_socket_clear_logs_at_info():
+    state = ServerState()
+    state.register("/run/a", "/proj")
+    nvim = FakeNvim({"return require('braille.rpc').manifest()": NvimUnreachable("gone")})
+    handler, logger, prev = _capture()
+    try:
+        handle_tools(state, nvim)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(prev)
+    assert any("unreachable" in m for m in handler.messages)
 
 
 # ── handle_tools ──────────────────────────────────────────────────────────────────

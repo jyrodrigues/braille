@@ -83,7 +83,11 @@ def handle_health(state: ServerState) -> Response:
 
 
 def handle_register(state: ServerState, body: Dict[str, Any]) -> Response:
-    """`POST /register {servername, cwd}` — become the sole active instance."""
+    """`POST /register {servername, cwd}` — become the sole active instance.
+
+    Logs the new identity at INFO (host-operator visibility; the logfile lives on the host
+    and never reaches the VM, so this does not breach invariant #3).
+    """
     servername = body.get("servername")
     cwd = body.get("cwd")
     if not isinstance(servername, str) or not servername:
@@ -91,6 +95,9 @@ def handle_register(state: ServerState, body: Dict[str, Any]) -> Response:
     if not isinstance(cwd, str) or not cwd:
         return _bad_request()
     previous = state.register(servername, cwd)
+    logger.info(
+        "registered instance servername=%s cwd=%s (previous=%s)", servername, cwd, previous
+    )
     return 200, {"ok": True, "previous": previous}
 
 
@@ -99,7 +106,10 @@ def handle_deregister(state: ServerState, body: Dict[str, Any]) -> Response:
     servername = body.get("servername")
     if not isinstance(servername, str) or not servername:
         return _bad_request()
+    active = state.active
     state.deregister(servername)
+    if active is not None and active.servername == servername:
+        logger.info("deregistered instance servername=%s cwd=%s", servername, active.cwd)
     return 200, {"ok": True}
 
 
@@ -116,6 +126,7 @@ def handle_tools(state: ServerState, nvim: NvimClient) -> Response:
         tools = nvim.exec_lua(active.servername, _MANIFEST_LUA)
     except NvimUnreachable:
         state.clear()
+        logger.info("active instance unreachable — cleared servername=%s", active.servername)
         return 200, {"connected": False, "tools": []}
     state.touch()
     return 200, {"connected": True, "tools": tools if isinstance(tools, list) else []}
@@ -141,6 +152,7 @@ def handle_call(state: ServerState, nvim: NvimClient, body: Dict[str, Any]) -> R
         envelope = nvim.exec_lua(active.servername, _DISPATCH_LUA, tool, args)
     except NvimUnreachable:
         state.clear()
+        logger.info("active instance unreachable — cleared servername=%s", active.servername)
         return 200, _no_active_envelope()
     state.touch()
     return 200, _coerce_envelope(envelope)
