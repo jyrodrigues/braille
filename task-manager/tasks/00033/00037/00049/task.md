@@ -1,7 +1,7 @@
 ---
 id: "00049"
 title: 'Cutover: remove Python server/ + mcp/, update PROTOCOL.md §2/§10 + READMEs, verify e2e'
-state: ready
+state: in-progress
 priority: 1
 parent: "00037"
 blocked-by:
@@ -21,6 +21,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T05:19:00.767382161-03:00
+      commit: 3a04d3a
+      change:
+        - claimed
+      editor: f754b059-e3a9-4c88-8df2-f89946234f36
 ---
 Final cutover from Python to Go. Depends on the integration sweep (T1/00047) being green and
 distribution (DIST/00048) being ready. This is the ONLY task that deletes the Python and edits
