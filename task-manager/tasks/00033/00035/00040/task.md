@@ -1,7 +1,7 @@
 ---
 id: "00040"
 title: 'braille-server: active-instance state slot + idle clock (internal/server/state.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00035"
 blocked-by:
@@ -19,6 +19,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:25:26.772425718-03:00
+      commit: 5d32567
+      change:
+        - claimed
+      editor: e929e272-071d-4634-9304-f8e61bb15f6c
 ---
 Port `server/braille_server/state.py` to Go. This is the single active-instance slot + idle
 clock (PROTOCOL.md invariant #2, §8). Pure, no HTTP, no nvim. Read the source file and
