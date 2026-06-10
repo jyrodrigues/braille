@@ -1,7 +1,7 @@
 ---
 id: "00043"
 title: 'braille-server: host-only operator diagnostics — status file + --status (internal/server/status.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00035"
 blocked-by:
@@ -19,6 +19,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:52:32.582155062-03:00
+      commit: 474e37a
+      change:
+        - claimed
+      editor: 01289b19-9fb0-4a26-9720-7977cdad76c0
 ---
 Port the host-only operator diagnostics from `server/braille_server/daemon.py` (the
 status-file mirror + `--status` reader + socket-reachable probe). PROTOCOL.md §8 "Operator
