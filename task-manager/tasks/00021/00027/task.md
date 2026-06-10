@@ -1,7 +1,7 @@
 ---
 id: "00027"
 title: Let an instance deregister without quitting NeoVim (:BrailleStop)
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -16,6 +16,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T03:03:26.78567333-03:00
+      commit: b91442d
+      change:
+        - claimed
+      editor: 6cca9c4c-fb4a-4f91-8af9-36f2ff781034
 ---
 # Let an instance deregister without quitting NeoVim
 
