@@ -1,7 +1,7 @@
 ---
 id: "00029"
 title: Improve the architecture diagram (PROTOCOL.md §1 + :Braille handoff)
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -22,6 +22,12 @@ history:
       change:
         - claimed
       editor: be61d2fd-01ec-429b-8ae0-89ab5a5eea00
+    - at: 2026-06-10T03:38:27.144985901-03:00
+      commit: c87de68
+      change:
+        - state:done
+      editor: be61d2fd-01ec-429b-8ae0-89ab5a5eea00
+completion-summary: 'Replaced the 2-line ASCII topology diagram in PROTOCOL.md §1, README.md, and braille-architecture.md with a richer set: (1) a call-path sequence diagram showing request DOWN ({tool,args}) and envelope UP ({ok,result,warnings,error}) passed verbatim through server+shim and translated to prose only at the shim, with per-hop transports (stdio/MCP, HTTP/JSON, msgpack-RPC), the BRAILLE_HOST:BRAILLE_PORT and v:servername anchors, and an explicit VM<->host boundary at the HTTP hop; (2) a manifest-reflection diagram (list_tools -> GET /tools -> Lua manifest() reflected UP, never stored below the plugin); (3) a :Braille handoff diagram in §9 (health-check/spawn -> register -> ... -> VimLeavePre deregister). Renamed §1''s ''## 9. End-to-end example'' to ''## 9. The :Braille handoff & end-to-end example'' and cross-linked it from §1; added an invariant-ownership note (#1/#3/#4 in plugin, #2 in server). Diagrams were generated with a Python column-layout helper to guarantee box-drawing alignment. README mirrors the primary call-path diagram and links to PROTOCOL §1/§9. Pure docs change, no code touched. DIVERGENCE: spotted that README''s tool-table ''highlight'' row is stale (says ''temporary flash, auto-clears ~1.5s'' but highlight is now persistent per PROTOCOL §6.4 / task 00026) — out of scope for the diagram, so filed low-prio task 00032 instead of fixing it here.'
 ---
 # Improve the architecture diagram (PROTOCOL.md §1)
 
