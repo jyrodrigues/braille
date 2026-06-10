@@ -1,0 +1,32 @@
+---
+id: "00052"
+title: Migrate build tooling from Makefile to justfile
+state: ready
+priority: 1
+parent: "00000"
+domains:
+    - braille-architecture
+files:
+    - Makefile
+    - README.md
+    - TESTING.md
+    - PROTOCOL.md
+    - .goreleaser.yaml
+    - task-manager/domain-knowledge/braille-architecture.md
+history:
+    - at: 2026-06-10T20:00:04.470190655-03:00
+      commit: 1850f3f
+      change:
+        - created
+      editor: 4ada2e3e-6e66-40ed-ace4-b5409085bbce
+---
+Replace the root Makefile with a justfile and adopt 'just' as the build tool going forward. 'just' v1.51 is already installed at /usr/local/bin/just.
+
+Steps:
+1. Create ./justfile mirroring every Makefile target/var: build, install, test, vet, fmt, clean. Preserve behavior: CGO_ENABLED=0, LDFLAGS='-s -w -X main.version=VERSION' where VERSION=git describe --tags --always --dirty (fallback 'dev'), BINDIR logic (PREFIX/bin else $GOBIN else $(go env GOPATH)/bin), 'install' prints the install location. Keep the explanatory header comments.
+2. Delete the Makefile.
+3. Update all doc references from make->just: README.md (make install/make build -> just install/just build; the tree-listing line 'Makefile ... build/install/test/vet/fmt/clean'), TESTING.md (make test, make install, make build references), PROTOCOL.md (Makefile tree line ~655), .goreleaser.yaml header comment (Makefile/make build/make install), task-manager/domain-knowledge/braille-architecture.md line 101 ('(or make install)').
+
+Do NOT touch the TESTING.md heading '### 2. Host — make braille-server runnable' (English 'make', and plugin/README.md anchors to it). Do NOT touch Go builtin make() calls in *.go.
+
+Acceptance: 'just build' and 'just test' run successfully; no Makefile remains; no stale 'make install/build/test' references to the build tool in docs.
