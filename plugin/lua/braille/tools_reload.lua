@@ -15,6 +15,8 @@ local uv = vim.loop
 local NULL = vim.NIL
 
 -- The root-relative path for an absolute buffer name, or NULL if unnamed/outside root.
+---@param name string?
+---@return string|nil  -- root-relative path, or the vim.NIL null sentinel
 local function rel_or_null(name)
   if name == nil or name == '' then
     return NULL
@@ -33,6 +35,8 @@ end
 --   * dirty + not force → refuse with `edit_conflict`, carrying {unsaved_diff, file} so
 --     Claude can show the user what would be lost. No reload happens.
 --   * dirty + force=true → discard the edits, re-read, return state.
+---@param args table  -- { path?: string, force?: boolean }
+---@return BrailleHandlerResult
 local function reload_handler(args)
   args = args or {}
 

@@ -15,9 +15,13 @@ local buffers = require('braille.buffers')
 local M = {}
 
 -- name -> descriptor.
+---@type table<string, BrailleToolSpec>
 M.registry = {}
 
 -- Register (or replace) a tool. `enabled` and `lockable` default to true.
+---@param name string
+---@param spec BrailleToolDef
+---@return nil
 function M.register(name, spec)
   M.registry[name] = {
     description = spec.description,
@@ -29,6 +33,8 @@ function M.register(name, spec)
 end
 
 -- Look up a tool descriptor by name (nil if unknown).
+---@param name string
+---@return BrailleToolSpec?
 function M.get(name)
   return M.registry[name]
 end
@@ -45,6 +51,8 @@ M.register('get_state', {
     additionalProperties = false,
   },
   lockable = false,
+  ---@param _args table
+  ---@return BrailleHandlerResult
   handler = function(_args)
     return { result = buffers.current_state() }
   end,
@@ -53,6 +61,7 @@ M.register('get_state', {
 -- The manifest: a list of `{name, description, input_schema, enabled}` for every
 -- registered tool, including disabled ones (the server/MCP decide what to surface).
 -- Sorted by name for a stable, deterministic order.
+---@return BrailleToolManifestEntry[]
 function M.manifest()
   local names = {}
   for name in pairs(M.registry) do
@@ -76,6 +85,10 @@ end
 -- Enable or disable a tool. Returns true on success, or `false, reason` for an
 -- unknown tool (`tool_unknown`) or an attempt to disable an unlockable tool
 -- (`not_lockable`). Unlockable tools are always reported as enabled.
+---@param name string
+---@param enabled boolean
+---@return boolean ok
+---@return string? reason  -- 'tool_unknown' | 'not_lockable' when ok is false
 function M.set_enabled(name, enabled)
   local spec = M.registry[name]
   if spec == nil then
@@ -95,6 +108,8 @@ end
 -- Apply initial tool-enable overrides from setup({ tools = { name = bool } }).
 -- Unknown/unlockable entries are skipped silently (later-task tools register at load,
 -- so they are present by the time setup runs).
+---@param overrides? table<string, boolean>
+---@return nil
 function M.apply_config(overrides)
   if type(overrides) ~= 'table' then
     return

@@ -22,7 +22,9 @@ local M = {}
 
 -- The shared persistent-highlight extmark namespace, plus the observer namespace for
 -- the passive <C-l> handler.
+---@type integer
 local ns_select = vim.api.nvim_create_namespace('braille')
+---@type integer
 local ns_onkey = vim.api.nvim_create_namespace('braille_onkey')
 
 M.ns_select = ns_select
@@ -31,11 +33,16 @@ M.ns_select = ns_select
 -- means a user's own `:highlight BrailleSelect ...` wins and survives. Re-applied on
 -- ColorScheme because `:colorscheme` clears highlight groups, which would otherwise drop
 -- our link and make persistent highlights silently invisible.
+---@return nil
 local function ensure_highlight_groups()
   vim.api.nvim_set_hl(0, 'BrailleSelect', { link = 'Visual', default = true })
 end
 
 -- Clamp `n` (an integer line) into [lo, hi].
+---@param n integer
+---@param lo integer
+---@param hi integer
+---@return integer
 local function clamp(n, lo, hi)
   if n < lo then
     return lo
@@ -48,6 +55,10 @@ end
 
 -- Normalize one {start, end} block to in-buffer 1-based inclusive lines, clamped to
 -- [1, line_count] and reordered if reversed. (`end` is a Lua keyword -> block['end'].)
+---@param block BrailleBlock
+---@param line_count integer
+---@return integer s  -- normalized start line (1-based inclusive)
+---@return integer e  -- normalized end line (1-based inclusive)
 local function block_bounds(block, line_count)
   local hi = math.max(line_count, 1)
   local s = clamp(math.floor(block.start or 1), 1, hi)
@@ -62,6 +73,13 @@ end
 -- with highlight group `group`. `hl_eol` extends the highlight across the EOL so whole
 -- lines read as a solid block. When the block reaches the last line there is no next
 -- row to anchor to, so we end at the last line's text column instead.
+---@param bufnr integer
+---@param ns integer        -- extmark namespace
+---@param group string      -- highlight group name
+---@param s integer         -- start line (1-based inclusive)
+---@param e integer         -- end line (1-based inclusive)
+---@param line_count integer
+---@return integer          -- the new extmark id
 local function set_block_extmark(bufnr, ns, group, s, e, line_count)
   local opts = { hl_group = group, hl_eol = true }
   if e < line_count then
@@ -77,6 +95,9 @@ end
 
 -- Resolve+open an optional `path` arg under root before highlighting. Returns
 -- `true` (opened or no path), or `nil, 'path_escape'` on a §7 escape.
+---@param args table       -- { path?: string, ... }
+---@return boolean? ok     -- true when opened (or no path); nil on a path escape
+---@return string? err     -- 'path_escape' when ok is nil
 local function open_if_path(args)
   if args.path == nil then
     return true
@@ -91,6 +112,7 @@ end
 
 -- Delete all persistent braille (BrailleSelect) extmarks across every loaded buffer.
 -- A previous `select` may live in a buffer other than the current one, so we sweep all.
+---@return nil
 function M.clear_persistent()
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(b) then
@@ -106,6 +128,9 @@ end
 -- block (min start); if the full span (min start .. max end) is taller than the window it
 -- warns selection_exceeds_window so Claude knows the human cannot see the whole span at
 -- once. When false (highlight) the cursor is left untouched and no warning is produced.
+---@param args table         -- { blocks: BrailleBlock[], path?: string }
+---@param move_cursor boolean -- true for select, false for highlight
+---@return BrailleHandlerResult
 local function apply_persistent(args, move_cursor)
   args = args or {}
   local ok, err = open_if_path(args)
@@ -146,6 +171,8 @@ end
 
 -- highlight(args={blocks, path?}) — PERSISTENT highlight that does NOT move the cursor
 -- (PROTOCOL.md §6.4). Replace-on-call; never warns.
+---@param args table  -- { blocks: BrailleBlock[], path?: string }
+---@return BrailleHandlerResult
 local function highlight_handler(args)
   return apply_persistent(args, false)
 end
@@ -153,6 +180,8 @@ end
 -- select(args={blocks, path?}) — PERSISTENT highlight that moves the cursor to the top of
 -- the top-most block (PROTOCOL.md §6.5). Replace-on-call; warns selection_exceeds_window
 -- when the span is taller than the window.
+---@param args table  -- { blocks: BrailleBlock[], path?: string }
+---@return BrailleHandlerResult
 local function select_handler(args)
   return apply_persistent(args, true)
 end
@@ -160,6 +189,8 @@ end
 -- clear(args={}) — remove all persistent BrailleSelect extmarks (PROTOCOL.md §6.6).
 -- The explicit fallback when no further highlight/select will replace the marks.
 -- Returns current state.
+---@param _args table
+---@return BrailleHandlerResult
 local function clear_handler(_args)
   M.clear_persistent()
   return { result = buffers.current_state(), warnings = {} }
@@ -169,6 +200,7 @@ end
 -- ColorScheme) and register the passive <C-l> observer. vim.on_key OBSERVES keys without
 -- remapping or consuming them, so the user's normal <C-l> (redraw / :nohl mapping) still
 -- runs — we only piggyback on it to clear persistent braille highlights.
+---@return nil
 function M.setup()
   ensure_highlight_groups()
 
@@ -194,6 +226,7 @@ function M.setup()
 end
 
 -- The block-list input schema shared by highlight and select (PROTOCOL.md §6.4/§6.5).
+---@return table  -- a JSON Schema object for { blocks: BrailleBlock[], path?: string }
 local function blocks_schema()
   return {
     type = 'object',

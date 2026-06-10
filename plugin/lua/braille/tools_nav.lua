@@ -17,6 +17,9 @@ local CONTEXT_ABOVE = 10
 -- on it. Drives the topline directly via winrestview (the deterministic equivalent of
 -- prior art's `zt` then scroll-down): topline = target - CONTEXT_ABOVE, clamped to the
 -- file start. `target` is clamped into [1, line_count] first. Returns the clamped line.
+---@param target integer
+---@param line_count integer
+---@return integer  -- the clamped target line
 local function position(target, line_count)
   target = math.max(1, math.min(target, math.max(line_count, 1)))
   vim.fn.winrestview({
@@ -31,6 +34,8 @@ end
 -- open(args={path, reload=true}): resolve `path` under root, bring its buffer to the
 -- front of the current window (reload-if-clean, never clobbering a dirty buffer), and
 -- return the new state. On a path escape returns `{error='path_escape'}` (§7.2).
+---@param args table  -- { path: string, reload?: boolean }
+---@return BrailleHandlerResult
 local function open_handler(args)
   args = args or {}
   local abspath, err = paths.resolve(args.path)
@@ -45,6 +50,8 @@ end
 -- (else reload-if-clean the current buffer in place), then position the viewport so
 -- `line_start` sits ~10 lines from the top with the cursor on it. When the intended
 -- span line_start..line_end is taller than the window, adds `selection_exceeds_window`.
+---@param args table  -- { path?: string, line_start: integer, line_end?: integer, reload?: boolean }
+---@return BrailleHandlerResult
 local function goto_handler(args)
   args = args or {}
   local reload = args.reload ~= false

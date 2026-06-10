@@ -24,11 +24,21 @@ local DESC_MAX = 72
 
 -- bufnr -> { [line_number] = tool_name } for the rows currently rendered in that buffer.
 -- Header/footer lines have no entry, so the toggle is a no-op there. Rebuilt on render.
+---@type table<integer, table<integer, string>>
 M._line_tool = {}
+
+--- One rendered catalog row: the manifest fields plus `lockable` (which the manifest
+--- omits) so the panel can mark always-on tools.
+---@class BrailleToolRow
+---@field name string
+---@field enabled boolean
+---@field lockable boolean
+---@field description string
 
 -- Pull the live, ordered catalog: each row carries the manifest fields plus `lockable`
 -- (which the manifest omits) so the UI can mark always-on tools. Ordered by name, like
 -- `manifest()`, for a stable layout across re-renders.
+---@return BrailleToolRow[]
 local function tool_rows()
   local rows = {}
   for _, t in ipairs(tools.manifest()) do
@@ -45,6 +55,9 @@ end
 
 -- Collapse whitespace/newlines to single spaces and ellipsize to `n` display columns,
 -- so each tool occupies exactly one line however long its registry description is.
+---@param s string  -- text to collapse/ellipsize
+---@param n integer -- max display columns
+---@return string
 local function one_line(s, n)
   s = tostring(s):gsub('%s+', ' '):gsub('^%s+', ''):gsub('%s+$', '')
   if vim.fn.strdisplaywidth(s) <= n then
@@ -55,6 +68,7 @@ end
 
 -- The status banner: whether this NeoVim is the active (registered) instance, and the
 -- host:port the daemon is configured for. Best-effort — never errors the panel open.
+---@return string
 local function status_line()
   local opts = config.get()
   local ok, active = pcall(function()
@@ -67,6 +81,8 @@ end
 -- Render the catalog into `buf`: a status banner, one line per tool, and a key hint.
 -- Rebuilds `M._line_tool[buf]` mapping each tool row's line number to its name. The
 -- buffer is briefly made modifiable so it can be rewritten in place on every toggle.
+---@param buf integer
+---@return nil
 local function render(buf)
   local rows = tool_rows()
 
@@ -97,6 +113,8 @@ local function render(buf)
 end
 
 -- The first buffer line that carries a tool (so the cursor opens on a togglable row).
+---@param buf integer
+---@return integer?  -- 1-based line number of the first tool row, or nil if none
 local function first_tool_line(buf)
   local map = M._line_tool[buf]
   if not map then
@@ -114,6 +132,7 @@ end
 -- Ensure the concrete handlers are registered even if the user opened the panel before
 -- calling `setup()` — otherwise the catalog would show only `get_state`. Each module
 -- registers its tools at load; requiring them is idempotent (cached after the first).
+---@return nil
 local function ensure_tools_loaded()
   pcall(require, 'braille.tools_nav')
   pcall(require, 'braille.tools_reload')
@@ -123,6 +142,7 @@ end
 -- Toggle the tool on the cursor line via `tools.set_enabled`, then re-render in place.
 -- A no-op on header/footer lines. `get_state` (lockable=false) reports `not_lockable`
 -- and stays on — surfaced to the user rather than silently ignored.
+---@return nil
 function M.toggle_under_cursor()
   local win = vim.api.nvim_get_current_win()
   local buf = vim.api.nvim_win_get_buf(win)
@@ -150,6 +170,7 @@ function M.toggle_under_cursor()
 end
 
 -- Close the panel window (and wipe its scratch buffer via bufhidden=wipe).
+---@return nil
 function M.close()
   local win = vim.api.nvim_get_current_win()
   if vim.api.nvim_win_is_valid(win) then
@@ -158,8 +179,12 @@ function M.close()
 end
 
 -- Install the buffer-local keymaps for the panel.
+---@param buf integer
+---@return nil
 local function set_keymaps(buf)
   local opts = { buffer = buf, nowait = true, silent = true }
+  ---@param lhs string         -- the key sequence to bind
+  ---@param fn function        -- the callback to run
   local function map(lhs, fn)
     vim.keymap.set('n', lhs, fn, opts)
   end
@@ -171,6 +196,8 @@ end
 
 -- Open the :BrailleTools panel: a centered, minimal, bordered floating window over a
 -- throwaway scratch buffer. Returns (bufnr, winid). Each call opens a fresh panel.
+---@return integer bufnr
+---@return integer winid
 function M.open()
   ensure_tools_loaded()
 

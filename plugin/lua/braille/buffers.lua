@@ -15,17 +15,23 @@ local M = {}
 local NULL = vim.NIL
 
 -- Whether the buffer has unsaved changes.
+---@param bufnr integer
+---@return boolean
 function M.is_modified(bufnr)
   return vim.bo[bufnr].modified
 end
 
 -- The buffer's lines as a list (no trailing newline element).
+---@param bufnr integer
+---@return string[]
 function M.buffer_lines(bufnr)
   return vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
 end
 
 -- The buffer's text as a single string, honoring the buffer's `eol` so it matches
 -- how the file would be written to disk (and thus produces clean diffs).
+---@param bufnr integer
+---@return string
 function M.buffer_text(bufnr)
   local text = table.concat(M.buffer_lines(bufnr), '\n')
   if vim.bo[bufnr].eol then
@@ -35,6 +41,8 @@ function M.buffer_text(bufnr)
 end
 
 -- Raw on-disk contents of `path` (absolute), or nil if the file is missing/unreadable.
+---@param path string?
+---@return string?
 function M.disk_text(path)
   if not path or path == '' then
     return nil
@@ -54,6 +62,8 @@ function M.disk_text(path)
 end
 
 -- On-disk contents of `path` as a line list (NeoVim-style), or nil if missing.
+---@param path string?
+---@return string[]?
 function M.disk_lines(path)
   if not path or path == '' or uv.fs_stat(path) == nil then
     return nil
@@ -64,6 +74,8 @@ end
 -- Unified diff of buffer-vs-disk for `bufnr`, or nil when the buffer is clean (or
 -- unnamed). Used for the state object's `unsaved_diff` and for reload's conflict
 -- diagnostic. A buffer whose file no longer exists on disk diffs against empty.
+---@param bufnr integer
+---@return string?  -- unified diff text, or nil when the buffer is clean/unnamed
 function M.unsaved_diff(bufnr)
   if not M.is_modified(bufnr) then
     return nil
@@ -81,6 +93,8 @@ function M.unsaved_diff(bufnr)
 end
 
 -- The root-relative path for an absolute buffer name, or NULL if unnamed/outside root.
+---@param name string
+---@return string|nil  -- root-relative path, or the vim.NIL null sentinel
 local function rel_or_null(name)
   if name == '' then
     return NULL
@@ -93,6 +107,8 @@ local function rel_or_null(name)
 end
 
 -- Find a loaded buffer for the absolute `abspath`, comparing canonical paths.
+---@param abspath string
+---@return integer?  -- the matching buffer number, or nil if none is loaded
 local function find_buffer(abspath)
   local target = uv.fs_realpath(abspath) or abspath
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
@@ -110,6 +126,9 @@ end
 -- `:edit` it. Honors the never-clobber rule (invariant #4): a clean buffer is
 -- re-read from disk when `opts.reload` is not false; a dirty buffer is shown as-is
 -- and never overwritten. Returns the buffer number. Shared by open/goto/reload.
+---@param abspath string
+---@param opts? table  -- { reload?: boolean } (default reload = true)
+---@return integer  -- the buffer number now shown in the current window
 function M.find_or_open(abspath, opts)
   opts = opts or {}
   local reload = opts.reload ~= false
@@ -128,6 +147,7 @@ end
 -- Build the canonical state object (PROTOCOL.md §6.0): root, current file (relative
 -- and absolute), cursor, visible range, line count, modified flag, unsaved diff, and
 -- the listed-buffer summary. This is `get_state`'s result and every tool's `result`.
+---@return BrailleState
 function M.current_state()
   local root = require('braille').get_root()
   local bufnr = vim.api.nvim_get_current_buf()
@@ -144,6 +164,7 @@ function M.current_state()
   local cursor = vim.api.nvim_win_get_cursor(0)
   local diff = M.unsaved_diff(bufnr)
 
+  ---@type BrailleBufferInfo[]
   local buffers = {}
   for _, b in ipairs(vim.api.nvim_list_bufs()) do
     if vim.fn.buflisted(b) == 1 then

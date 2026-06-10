@@ -25,6 +25,9 @@ local POLL_INTERVAL_MS = 100
 
 -- Run curl with `args` (a list), returning (exit_code, stdout). Never shells out through
 -- a shell: `vim.fn.system` with a list argv avoids quoting pitfalls.
+---@param args string[]   -- curl arguments appended after `curl -s -S`
+---@return integer code   -- curl's exit code (vim.v.shell_error)
+---@return string out     -- curl's stdout
 local function curl(args)
   local cmd = { 'curl', '-s', '-S' }
   vim.list_extend(cmd, args)
@@ -34,6 +37,10 @@ end
 
 -- `GET /health`. Healthy iff curl succeeds and the body parses to `{ok=true, ...}`.
 -- A short `--max-time` keeps `:Braille` responsive when the port is dead.
+---@param host string
+---@param port integer
+---@param timeout_ms integer
+---@return boolean
 local function health_ok(host, port, timeout_ms)
   local url = string.format('http://%s:%d/health', host, port)
   local code, out = curl({ '--max-time', string.format('%.3f', timeout_ms / 1000), url })
@@ -46,6 +53,13 @@ end
 
 -- `POST <path>` with a JSON body. Returns (decoded_table) on success, or (nil, reason)
 -- when unreachable / the response is not JSON.
+---@param host string
+---@param port integer
+---@param path string         -- request path, e.g. '/register'
+---@param body table          -- JSON-encodable request body
+---@param timeout_ms integer
+---@return table? decoded     -- the decoded JSON response, or nil on failure
+---@return string? reason     -- 'unreachable' | 'bad_response' when decoded is nil
 local function post(host, port, path, body, timeout_ms)
   local url = string.format('http://%s:%d%s', host, port, path)
   local code, out = curl({
@@ -68,6 +82,8 @@ end
 -- Build the detached spawn argv from `config.server_cmd`, appending `--host`/`--port`
 -- so the daemon binds where the plugin expects it (§3 precedence: flags win). Accepts a
 -- string (split on whitespace) or an argv list.
+---@param opts BrailleConfig  -- needs server_cmd, host, port
+---@return string[]           -- the detached spawn argv, with --host/--port appended
 local function build_server_cmd(opts)
   local argv
   if type(opts.server_cmd) == 'table' then
@@ -81,6 +97,10 @@ end
 
 -- Arm the best-effort deregister on exit. Cleared+recreated each `enter()` so re-running
 -- `:Braille` never stacks duplicate autocmds.
+---@param host string
+---@param port integer
+---@param servername string  -- this instance's v:servername
+---@return nil
 local function arm_deregister(host, port, servername)
   local group = vim.api.nvim_create_augroup('BrailleRegister', { clear = true })
   vim.api.nvim_create_autocmd('VimLeavePre', {
@@ -93,6 +113,7 @@ local function arm_deregister(host, port, servername)
 end
 
 -- The `:Braille` body. Returns true on success, false (after notifying) on any failure.
+---@return boolean
 function M.enter()
   -- Idempotent: if this instance already holds control, say so and stop. Releasing is an
   -- explicit `:BrailleStop` (M.leave) — we never silently re-register or toggle off here,
@@ -166,6 +187,7 @@ end
 -- root, and clears the `BrailleRegister` augroup so the now-redundant `VimLeavePre`
 -- deregister no longer lingers (it is re-armed on the next `:Braille`). Returns true when it
 -- released control, false (with a notice) when this instance was not controlled.
+---@return boolean
 function M.leave()
   if not require('braille').is_active() then
     vim.notify('braille: this instance is not currently controlled.', vim.log.levels.INFO)

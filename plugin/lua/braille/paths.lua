@@ -13,11 +13,14 @@ local uv = vim.loop
 local M = {}
 
 -- The active root, fetched lazily to avoid a load-time require cycle with init.lua.
+---@return string
 local function get_root()
   return require('braille').get_root()
 end
 
 -- True for absolute paths (POSIX, home, Windows drive, UNC) — all rejected per §7.2.
+---@param p string
+---@return boolean
 local function is_absolute(p)
   if p:sub(1, 1) == '/' then
     return true
@@ -35,6 +38,8 @@ local function is_absolute(p)
 end
 
 -- Split a path into its non-empty components.
+---@param path string
+---@return string[]
 local function split(path)
   local parts = {}
   for seg in path:gmatch('[^/]+') do
@@ -47,6 +52,9 @@ end
 -- against the component stack. Returns the normalized absolute path, or nil if the
 -- path would pop above the root (an escape). Because `..` can never reduce the stack
 -- below the root's own components, the result is always root or a descendant.
+---@param root string  -- canonical absolute root
+---@param rel string   -- root-relative path to join on
+---@return string?     -- the normalized absolute path, or nil if it escapes above root
 local function lexical_join(root, rel)
   local stack = split(root)
   local root_depth = #stack
@@ -68,6 +76,9 @@ end
 -- Verify the candidate stays within root even after symlink resolution: realpath
 -- the deepest *existing* ancestor (the candidate's leaf may not exist yet) and
 -- require it to be `root` or a descendant at a component boundary.
+---@param root_real string  -- canonical absolute root (symlinks resolved)
+---@param candidate string  -- lexically-joined absolute candidate path
+---@return boolean
 local function within_root_after_symlinks(root_real, candidate)
   local probe = candidate
   while probe and probe ~= '' do
@@ -90,6 +101,9 @@ end
 
 -- Resolve a root-relative path to a canonical absolute path under the active root.
 -- On success returns the absolute path. On rejection returns `nil, 'path_escape'`.
+---@param rel string         -- the tool's root-relative path argument
+---@return string? abspath   -- canonical absolute path under root, or nil on rejection
+---@return string? err       -- 'path_escape' when abspath is nil
 function M.resolve(rel)
   if type(rel) ~= 'string' or is_absolute(rel) then
     return nil, 'path_escape'
@@ -107,6 +121,8 @@ end
 
 -- Inverse of resolve, for state reporting: given an absolute path, return its
 -- root-relative form, or nil if it is outside the root (reported as JSON null).
+---@param abs string?
+---@return string?  -- root-relative path, '' for the root itself, or nil if outside root
 function M.to_relative(abs)
   if type(abs) ~= 'string' or abs == '' then
     return nil

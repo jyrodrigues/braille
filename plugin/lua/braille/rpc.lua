@@ -14,6 +14,10 @@ local M = {}
 local NULL = vim.NIL
 
 -- Build an envelope. `error` nil/NULL means success.
+---@param result table|nil   -- the handler result, or the vim.NIL sentinel
+---@param warnings string[]?  -- non-fatal codes (defaults to {})
+---@param err string|nil      -- a fatal code, or nil/vim.NIL for success
+---@return BrailleEnvelope
 local function envelope(result, warnings, err)
   local has_error = err ~= nil and err ~= NULL
   return {
@@ -25,6 +29,7 @@ local function envelope(result, warnings, err)
 end
 
 -- Return the live tool manifest (the §4.4 `tools` array).
+---@return BrailleToolManifestEntry[]
 function M.manifest()
   return tools.manifest()
 end
@@ -33,6 +38,9 @@ end
 -- handler under pcall, and normalizes its `{result, warnings, error}` return into the
 -- standard envelope. Unknown -> `tool_unknown`; disabled -> `tool_disabled`; a handler
 -- crash -> `internal_error`.
+---@param tool string  -- the tool name to dispatch
+---@param args table?  -- the tool's arguments (defaults to {})
+---@return BrailleEnvelope
 function M.dispatch(tool, args)
   local spec = tools.get(tool)
   if spec == nil then

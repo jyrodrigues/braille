@@ -10,6 +10,9 @@
 local M = {}
 
 -- Read an environment variable, treating "" the same as unset.
+---@param name string
+---@param default string  -- value returned when the variable is unset or empty
+---@return string
 local function env(name, default)
   local v = vim.env[name]
   if v == nil or v == '' then
@@ -20,6 +23,7 @@ end
 
 -- Defaults are computed at load time from the environment (§3). `setup()` merges
 -- user options on top of these.
+---@return BrailleConfig
 function M.make_defaults()
   return {
     -- Host address the daemon binds to / the plugin talks to. On the host the
@@ -37,9 +41,12 @@ function M.make_defaults()
 end
 
 -- The resolved options table, populated by `setup`. nil until setup runs.
+---@type BrailleConfig?
 M.options = nil
 
 -- Merge `opts` over the defaults and store the result. Returns the resolved table.
+---@param opts? table  -- partial config overrides (host/port/server_cmd/tools)
+---@return BrailleConfig
 function M.setup(opts)
   opts = opts or {}
   M.options = vim.tbl_deep_extend('force', M.make_defaults(), opts)
@@ -47,6 +54,7 @@ function M.setup(opts)
 end
 
 -- Return the resolved options, falling back to bare defaults if `setup` never ran.
+---@return BrailleConfig
 function M.get()
   if M.options == nil then
     M.options = M.make_defaults()

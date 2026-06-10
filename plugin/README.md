@@ -101,9 +101,11 @@ your own `:highlight BrailleSelect …` wins; it's re-applied on `ColorScheme`.
 ```
 plugin/
 ├── README.md              ← this file
+├── .luarc.json            ← lua-language-server config (LuaJIT, vim global, strict-ish)
 ├── plugin/braille.lua     ← auto-loaded entry; defines :Braille, :BrailleTools
 └── lua/braille/
     ├── init.lua           ← setup({host, port, server_cmd, tools}); the active root
+    ├── types.lua          ← shared LuaLS ---@class/---@alias (annotations only; `---@meta`)
     ├── config.lua         ← config + defaults (BRAILLE_HOST/PORT)
     ├── register.lua       ← :Braille: health-check, detached auto-start, register/deregister
     ├── ui.lua             ← :BrailleTools floating panel + live toggles
@@ -141,3 +143,38 @@ and §6 for the tool catalog.
 Headless plugin specs live in `plugin/test/` and run via `plugin/test/run.sh` (they drive a
 stub server for the register/dispatch paths). The whole system's end-to-end harness is
 [`../test/e2e.sh`](../TESTING.md#automated-end-to-end-teste2esh).
+
+## Type checking (lua-language-server)
+
+The plugin Lua is fully annotated with [LuaLS](https://github.com/LuaLS/lua-language-server)
+(EmmyLua) type comments — `---@param`/`---@return` on every function, `---@type` where
+inference is weak, and the shared domain shapes as `---@class`/`---@alias` in
+[`lua/braille/types.lua`](lua/braille/types.lua) (`---@meta`, annotations only — never
+`require`d at runtime). The config lives in [`.luarc.json`](.luarc.json):
+
+- `runtime.version = "LuaJIT"` (NeoVim's Lua), with `runtime.path` so cross-module
+  `require('braille.*')` resolves.
+- `diagnostics.globals = ["vim"]` — the editor's NeoVim runtime / a type addon
+  (e.g. [`neodev.nvim`](https://github.com/folke/neodev.nvim) /
+  [`lazydev.nvim`](https://github.com/folke/lazydev.nvim)) types `vim.*` in-editor; the
+  CLI check treats `vim` as an external global so it focuses on the plugin's *own* types
+  rather than redeclaring the NeoVim API.
+- `diagnostics.unusedLocalExclude = ["_*"]` so intentionally-ignored handler params
+  (`_args`) are not flagged.
+- `workspace.ignoreDir = ["test"]` — the specs are excluded from the type check (one uses
+  `seen.goto`, a field name LuaLS's parser rejects as a keyword though LuaJIT accepts it).
+
+**In the editor:** open the `plugin/` directory with the lua-language-server LSP installed
+(it picks up `.luarc.json` automatically) and diagnostics appear inline.
+
+**On the CLI:**
+
+```bash
+# install once (see github.com/LuaLS/lua-language-server/releases for your platform)
+lua-language-server --check plugin/ --checklevel=Hint
+# → "Diagnosis completed, no problems found"
+```
+
+`--checklevel=Hint` is the strictest level (reports every severity). A clean run prints no
+problems and writes an empty diagnostics file; any finding is written as JSON to a
+`--check_out_path` you can pass explicitly.
