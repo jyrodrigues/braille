@@ -1,7 +1,7 @@
 ---
 id: "00028"
 title: Fully type the Lua plugin with LuaLS annotations (no any)
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -25,6 +25,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T03:09:05.226201212-03:00
+      commit: "0300391"
+      change:
+        - claimed
+      editor: f344ab94-2ac5-41a3-a7e8-e5c3c83bd422
 ---
 # Fully type the Lua plugin with LuaLS annotations (no `any`)
 
