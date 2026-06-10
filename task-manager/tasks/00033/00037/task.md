@@ -2,7 +2,7 @@
 id: "00037"
 title: Phase 4 — integration/parity tests, single-binary distribution, cutover
 description: Cross-cutting integration + test-parity sweep, Go single-binary distribution to replace pyproject/uv, and the final Python removal + docs cutover.
-state: in-progress
+state: backlog
 priority: 1
 parent: "00033"
 history:
@@ -11,4 +11,9 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T05:38:09.080441363-03:00
+      commit: 9f5b14b
+      change:
+        - state:backlog
+      editor: c7c5f11a-be78-4da6-8d46-a7227ce2acc4
 ---

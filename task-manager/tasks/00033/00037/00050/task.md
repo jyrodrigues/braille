@@ -2,7 +2,7 @@
 id: "00050"
 title: Rewrite TESTING.md runbook for the Go build (drop uv/pynvim/test-e2e.sh)
 description: TESTING.md is stale after the Python->Go cutover (00049)
-state: in-progress
+state: done
 priority: 1
 parent: "00037"
 files:
@@ -18,6 +18,12 @@ history:
       change:
         - claimed
       editor: c7c5f11a-be78-4da6-8d46-a7227ce2acc4
+    - at: 2026-06-10T05:38:09.007867404-03:00
+      commit: 9f5b14b
+      change:
+        - state:done
+      editor: c7c5f11a-be78-4da6-8d46-a7227ce2acc4
+completion-summary: 'Rewrote TESTING.md for the Go build. Automated section: replaced the test/e2e.sh + fake_mcp_client.py harness with ''go test ./...'', documenting the two integration tests (internal/shim/integration_test.go = full VM<->host shim chain with a fake-nvim leaf; internal/server/integration_test.go = live headless-nvim chain via the real msgpack-RPC connector) plus what the daemon/state/router/connector unit suites cover. Manual runbook: build/install now via ''make install'' / ''go install ./cmd/...'' / ''make build'' (no uv/Python); component table says host<->nvim goes through the own msgpack-RPC connector (internal/nvimrpc), not pynvim; braille-mcp built with Go in the VM. Kept all PROTOCOL.md wire-contract references, the §5 anchor, and every failure-drill code/prose intact. Verified: acceptance grep (pynvim|uv sync|uv tool|fake_mcp_client|test/e2e.sh|.venv) returns nothing; make build/make install both produce braille-server+braille-mcp; go test ./... passes with both integration tests running (nvim 0.9.5 on PATH). Divergence from task body: documented the live-nvim test as skip-gated (self-skips with no nvim) and noted the shim test uses a fake-nvim leaf while the server test uses the real plugin — each integration test stubs the opposite leaf, which is the accurate end-to-end story.'
 ---
 The Python->Go cutover (00049) deleted server/ + mcp/ (Python) and the dead Python e2e harness (test/e2e.sh + test/fake_mcp_client.py). TESTING.md still documents the Python world and now references removed paths/tools.
 
