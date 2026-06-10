@@ -1,13 +1,16 @@
-// Command braille-server is the host-side HTTP router + lifecycle owner. This is a
-// placeholder entry point for the Go foundation; the real wiring (state, router,
-// daemon lifecycle, nvim connector) lands in the braille-server migration phase.
+// Command braille-server is the host-side HTTP router + lifecycle owner: a thin,
+// auto-started daemon that tracks the one active NeoVim instance, relays the
+// manifest/dispatch contract to it, and self-terminates when idle (PROTOCOL.md §3,
+// §8). All the lifecycle and routing logic lives in internal/server; this entry
+// point just hands argv to server.Main and returns its exit code.
 package main
 
-import "fmt"
+import (
+	"os"
 
-// version is the build version, overridable via -ldflags "-X main.version=...".
-var version = "dev"
+	"braille/internal/server"
+)
 
 func main() {
-	fmt.Printf("braille-server %s\n", version)
+	os.Exit(server.Main(os.Args[1:]))
 }
