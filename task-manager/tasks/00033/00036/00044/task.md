@@ -1,7 +1,7 @@
 ---
 id: "00044"
 title: 'braille-mcp: HTTP client to braille-server (internal/shim/client.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00036"
 blocked-by:
@@ -24,6 +24,12 @@ history:
       change:
         - claimed
       editor: 185e865e-a697-41e0-a9e2-42897bf593af
+    - at: 2026-06-10T04:12:23.597146622-03:00
+      commit: bfa17c0
+      change:
+        - state:done
+      editor: 185e865e-a697-41e0-a9e2-42897bf593af
+completion-summary: 'Ported mcp/braille_mcp/client.py to Go as internal/shim/client.go: a VM-side HTTP client to braille-server speaking GET /tools (FetchManifest -> Manifest{Connected,Tools}) and POST /call (Call -> protocol.Envelope verbatim). Transport faults wrap ErrServerUnreachable (errors.Is-able); a reachable-but-malformed/odd body degrades — manifest to {connected:false,tools:[]}, call to an internal_error envelope — rather than crashing the shim. Nil args sent as {}. Reuses one *http.Client (10s timeout), injectable via WithHTTPClient. ToolDescriptor.input_schema is opaque json.RawMessage (plugin is the schema authority). Decode uses a shared decodeObject helper mirroring Python''s isinstance(body, dict) guard (rejects non-JSON, arrays, scalars, null, and type-mismatched objects). Added Config() accessor (M2 needs host:port for prose) — a small, justified addition beyond the Python surface. Tests (client_test.go) use an http.RoundTripper fake (Go analog of httpx.MockTransport): manifest parse incl. disabled-kept, transport->unreachable, malformed-degrade, POST body shape, nil-args->{}, verbatim ok/warning/edit_conflict, all fatal codes incl. 400/500 pass-through, non-JSON->internal_error, and env->config->base-URL wiring (defaults/overrides/bad-port). All pass; full go build ./... and go test ./... green. The render/prose-translation tests in test_shim.py belong to M2 (envelope translation), not this client.'
 ---
 Port `mcp/braille_mcp/client.py` to Go: the VM-side HTTP client to braille-server. Read the
 source + `task-manager/tasks/00021/00030/go-migration-findings.md`. It speaks the two endpoints
