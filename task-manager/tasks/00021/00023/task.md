@@ -1,7 +1,7 @@
 ---
 id: "00023"
 title: Fix single-threaded server starvation under HTTP/1.1 keep-alive
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -17,6 +17,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T02:39:24.31604541-03:00
+      commit: 3b0d652
+      change:
+        - claimed
+      editor: b174ec40-cf74-40a2-9e7f-68394a71fe61
 ---
 # Fix single-threaded server starvation under HTTP/1.1 keep-alive
 
