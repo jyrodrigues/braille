@@ -1,7 +1,7 @@
 ---
 id: "00039"
 title: Own thin NeoVim msgpack-RPC connector (internal/nvimrpc)
-state: in-progress
+state: done
 priority: 1
 parent: "00034"
 blocked-by:
@@ -25,6 +25,15 @@ history:
       change:
         - claimed
       editor: 4a22b2d8-f831-471a-afe7-0d3b2b51bd8f
+    - at: 2026-06-10T04:06:48.888235303-03:00
+      commit: 7fcc1f1
+      change:
+        - state:done
+      editor: 4a22b2d8-f831-471a-afe7-0d3b2b51bd8f
+completion-summary: |-
+    Built internal/nvimrpc: own thin NeoVim msgpack-RPC connector (client.go + rpc.go + client_test.go), porting nvim_client.py's behavioral contract to Go. ExecLua attaches to a v:servername unix socket, calls nvim_exec_lua with params [code, [args...]], decodes results into map[string]any/[]any/scalars via vmihailenco/msgpack v5. Owns only RPC framing (4-array request/response, msgid validated) + lifecycle (one cached conn per servername, all calls serialized behind ONE client mutex per the spec, evict-and-re-attach-once, every transport/codec/RPC error -> ErrUnreachable via %w). Injectable dialer; fake msgpack-RPC server over temp unix socket covers all 5 acceptance criteria. No dep on neovim/go-client; plugin/ untouched.
+
+    Divergences/decisions: (1) Used UseLooseInterfaceDecoding(true) + top-level DecodeInterfaceLoose() so integers decode uniformly as int64 and ALL nested maps are map[string]any (matches the task's decode requirement; the task suggested SetMapDecoder/DecodeUntypedMap as alternatives -- loose decoding is cleaner and library-default-compatible). (2) Faithfully mirrored Python's exact retry semantics: a bare dial/attach failure propagates immediately as ErrUnreachable with NO retry (Python's 'except NvimUnreachable: raise'), while a mid-call failure on an ESTABLISHED conn evicts and re-attaches exactly once -- verified by dial-counting in tests. (3) Single client-level mutex serializes all calls (faithful to spec's 'one mutex') and guards the conns map. (4) Added 4 tests beyond the 5 criteria: stale-conn recovery on re-dial, no-arg empty-array params, RPC-error-frame -> ErrUnreachable, Close eviction. go build/vet/test -race all clean; gofmt clean. PROTOCOL.md not modified (contract frozen; §2 doc wording is a later cutover concern).
 ---
 Build our OWN thin NeoVim connector in Go — the host↔nvim hop (PROTOCOL.md §2/§5.2). This is
 the only novel piece of the migration. Read first:
