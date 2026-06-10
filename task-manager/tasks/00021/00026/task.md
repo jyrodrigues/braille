@@ -1,7 +1,7 @@
 ---
 id: "00026"
 title: Make highlight persistent (drop auto-flash); highlight tools replace-on-call
-state: ready
+state: in-progress
 priority: 1
 parent: "00021"
 domains:
@@ -16,6 +16,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T02:57:51.979334345-03:00
+      commit: b992001
+      change:
+        - claimed
+      editor: 916f64b7-607a-40bd-b3d9-ba74e3600434
 ---
 # Make `highlight` persistent (drop the auto-flash); highlight tools replace-on-call
 
