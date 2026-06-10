@@ -1,7 +1,7 @@
 ---
 id: "00027"
 title: Let an instance deregister without quitting NeoVim (:BrailleStop)
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -21,6 +21,19 @@ history:
       change:
         - claimed
       editor: 6cca9c4c-fb4a-4f91-8af9-36f2ff781034
+    - at: 2026-06-10T03:08:46.927003262-03:00
+      commit: "1522446"
+      change:
+        - state:done
+      editor: 6cca9c4c-fb4a-4f91-8af9-36f2ff781034
+completion-summary: |-
+    Added :BrailleStop and made :Braille idempotent-aware, per the task's default approach (explicit stop command + 'already controlled' notice; no silent toggle).
+
+    - register.lua: new M.leave() (public, mirroring M.enter) — best-effort POST /deregister {servername} via the existing post() helper, require('braille').clear_root(), and nvim_create_augroup('BrailleRegister',{clear=true}) to drop the now-redundant VimLeavePre deregister (re-armed by arm_deregister on the next :Braille). Guards the not-active case (friendly notice, returns false) and the empty-servername case. M.enter() now short-circuits with 'Braille: this instance is already the controlled one (:BrailleStop to release).' when is_active().
+    - braille.lua: registered the :BrailleStop user command with a desc.
+    - register_spec.lua: new Part 4 stands up a stub, registers, asserts the idempotent notice, then leave() — verifying the deregister POST reached the server (a later re-register sees previous=null → 'now controlled'), is_active() flips false, and the VimLeavePre autocmd goes 1→0→1 (no duplicate). Added a vimleave_count() helper.
+
+    Divergences from the body: (1) kept M.leave public only (no separate M._leave) — consistent with M.enter already being public and what the spec calls. (2) Verified 'deregister POST issued' via a clean re-register (previous=null) rather than adding deregister logging to stub_server.py — needs no stub change and also covers the 're-register cleanly after stop' criterion. (3) Had to add require('braille').clear_root() before the second/auto-start enter() in existing test parts 2 and 3: the new idempotent guard would otherwise short-circuit them since this nvim stays active across parts. Left set_root() at its current spot in enter() (did not move it) to keep the change minimal. Full plugin/test/run.sh suite passes.
 ---
 # Let an instance deregister without quitting NeoVim
 
