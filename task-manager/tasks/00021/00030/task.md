@@ -1,7 +1,7 @@
 ---
 id: "00030"
 title: 'Research: rewrite Python components in a typed language (Go-first, branching)'
-state: ready
+state: in-progress
 priority: 0
 parent: "00021"
 domains:
@@ -22,6 +22,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T03:38:55.790270761-03:00
+      commit: be88281
+      change:
+        - claimed
+      editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
 ---
 # Research: rewrite the Python components in a typed language (Go-first, branching)
 
