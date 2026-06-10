@@ -1,7 +1,7 @@
 ---
 id: "00025"
 title: Idle-watch should actively probe a registered instance's liveness
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -22,6 +22,12 @@ history:
       change:
         - claimed
       editor: b003061b-7425-47a3-ab8f-314a52b14936
+    - at: 2026-06-10T02:57:24.559977428-03:00
+      commit: 890dc57
+      change:
+        - state:done
+      editor: b003061b-7425-47a3-ab8f-314a52b14936
+completion-summary: 'Idle-watch now proactively probes a registered instance''s liveness on each tick: added _probe_active_liveness(state) in daemon.py, called first in _idle_watch, which clears the slot when the socket is gone; _should_self_terminate then reaps unchanged. DIVERGENCE: reused the existing thread-safe _socket_reachable (raw AF_UNIX connect, from task 00024) instead of adding an is_alive() pynvim helper to nvim_client.py — a fresh pynvim.attach from the background watch thread is unsafe (set_wakeup_fd is main-thread-only, per app.py), and reusing the cached main-thread connection off-thread is also unsafe. The connect probe is more authoritative than os.stat (a crash leaves a stale socket file that ECONNREFUSEs). DECISION (documented in code+tests): a successful probe does NOT touch() the idle clock — a liveness check is not user activity, and a live registered instance already keeps the daemon alive, so the clock should reflect the last real reach. Extended test_daemon.py with 5 tests (probe clears dead / keeps live / no-op when empty / does-not-reset-clock, plus an end-to-end main() that registers a live socket over HTTP, kills it, and asserts self-termination). All 52 tests pass via ''uv run pytest''. state.py and nvim_client.py unchanged.'
 ---
 # Idle-watch should actively probe a registered instance's liveness
 
