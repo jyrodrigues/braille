@@ -14,10 +14,56 @@ implement against.
 
 ## 1. Architecture
 
+Four processes in a chain, split across the VM↔host boundary. A tool call travels **down**
+the chain and the response envelope travels **back up** it:
+
 ```
-[VM]   Claude ──stdio──▶ braille-mcp ──HTTP(BRAILLE_HOST:BRAILLE_PORT)──▶
-[HOST] braille-server ──msgpack-rpc(v:servername socket)──▶ nvim + braille.nvim
+        VM (sandboxed)                ┊                   HOST
+                                      ┊
+  Claude        braille-mcp           ┊          braille-server            nvim + braille.nvim
+ (agent)        (thin shim)           ┊          (thin router)             (all the brains)
+    │                 │               ┊             │                       │
+    │  call_tool      │  POST /call   ┊             │                       │
+    │  {tool,args}    │  {tool,args}  ┊             │  exec_lua dispatch    │
+    ├────────────────▶├───────────────╂────────────▶├──────────────────────▶│
+    │    stdio        │   HTTP / JSON ┊             │  msgpack-RPC          │ handler runs:
+    │    (MCP)        │  BRAILLE_HOST ┊             │  v:servername sock    │ path-confined,
+    │                 │  :BRAILLE_PORT┊             │                       │ never clobbers edits
+    │                 │               ┊             │                       │
+    │  prose          │  envelope     ┊             │  envelope             │
+    │◀───────────────◀┤───────────────╂────────────◀┤───────────────────────┤ {ok, result,
+    │ (translated)    │  (verbatim)   ┊             │  (verbatim)           │ warnings, error}
+    │                 │               ┊             │                       │
 ```
+
+The request goes down as `{tool, args}`; the response comes back up as the single envelope
+`{ok, result, warnings, error}` (§5.1). The server and shim pass that envelope through
+**verbatim** — only the shim, at the very top, translates it into Claude-facing prose
+(especially the error/warning codes in §5). The **VM↔host boundary is the HTTP hop** (the
+`┊` line): everything left of it runs in the VM, everything right of it on the host. The
+msgpack-RPC hop is host-internal — Claude and the shim never see it.
+
+The tool **catalog itself flows the other way** — up, not down — and is never stored below
+the plugin:
+
+```
+  Claude        braille-mcp           ┊          braille-server            nvim + braille.nvim
+    │                 │               ┊             │                       │
+    │  list_tools     │  GET /tools   ┊             │  exec_lua manifest()  │
+    ├────────────────▶├───────────────╂────────────▶├──────────────────────▶│ tools.lua
+    │                 │               ┊             │                       │ (source of truth)
+    │  tool list      │  {connected,  ┊             │  descriptors          │
+    │◀───────────────◀┤────tools}─────╂────────────◀┤───────────────────────┤ reflected UP,
+    │ (full + stable) │               ┊             │                       │ never stored below
+```
+
+`list_tools` re-fetches the catalog live on every call: the shim asks `GET /tools`, the
+server runs Lua `manifest()`, and the descriptors are *reflected up* the chain. The server
+and shim hold **no** tool definitions of their own (invariant #1), so a `:BrailleTools`
+toggle in NeoVim is visible to Claude on its next `list_tools` with no redeploy.
+
+The `:Braille` registration/deregistration handoff that sets up this chain has its own
+diagram in [§9](#9-the-braille-handoff--end-to-end-example).
 
 Each hop has exactly one job:
 
@@ -49,6 +95,11 @@ Each hop has exactly one job:
 4. **Display tools never destroy unsaved user edits.** Reading-for-display always wins
    over clobbering; conflicts are reported back (with a diff) and only an explicit
    `reload force=true` discards edits.
+
+Where each invariant is enforced (read against the diagrams above): #1, #3, and #4 live
+entirely in **`braille.nvim`** — the rightmost node — since it owns the catalog, the path
+confinement, and the never-clobber buffer logic; #2 lives in **`braille-server`**, the one
+node that holds the single active-instance slot.
 
 ---
 
@@ -541,9 +592,34 @@ over the VM-facing `/tools` / `/call`, and there is no `/status` HTTP endpoint.
 
 ---
 
-## 9. End-to-end example
+## 9. The `:Braille` handoff & end-to-end example
 
-User runs `:Braille` in NeoVim at `/home/me/projects/braille`:
+Before any call can flow, an instance must register. `:Braille` health-checks the daemon
+(spawning it detached if down), registers this instance as the sole active one, and on exit
+`VimLeavePre` deregisters it (§4.2–§4.3, §8):
+
+```
+ nvim + braille.nvim (host)                      braille-server (host)
+      │                                                 │
+      ├──GET /health───────────────────────────────────▶│
+      │                                                 │ down? plugin spawns the
+      │◀──────────200  /  connection refused────────────┤
+      │                                                 │ daemon DETACHED, re-probes
+      │                                                 │
+      ├──POST /register {servername, cwd}──────────────▶│
+      │                                                 │ set active slot
+      │◀──────────{ok, previous}────────────────────────┤
+      │                                                 │ (revoke previous, if any)
+      ⋮    ... Claude now drives THIS instance ...      ⋮
+      │                                                 │
+  VimLeavePre                                           │
+      ├──POST /deregister {servername}─────────────────▶│
+      │                                                 │ clear active slot
+      │◀──────────{ok}──────────────────────────────────┤
+      │                                                 │ (only if it was ours)
+```
+
+A full walk-through — user runs `:Braille` in NeoVim at `/home/me/projects/braille`:
 
 1. Plugin: `GET /health` fails → spawns server detached → `GET /health` → `200`.
 2. Plugin: `POST /register {servername, cwd}` → `{"ok":true,"previous":null}` → prints

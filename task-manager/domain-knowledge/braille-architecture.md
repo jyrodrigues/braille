@@ -37,10 +37,34 @@ These four decisions shape the *entire* system; nearly every convention below fo
 
 ## Topology & Data Flow
 
+A tool call travels **down** the four-process chain across the VM↔host boundary; the
+response envelope `{ok, result, warnings, error}` travels **back up** it, passed through
+verbatim and translated to Claude-facing prose only at the top (the shim):
+
 ```
-[VM]   Claude ──stdio──▶ braille-mcp ──HTTP(BRAILLE_HOST:BRAILLE_PORT)──▶
-[HOST] braille-server ──msgpack-rpc(v:servername socket)──▶ nvim + braille.nvim
+        VM (sandboxed)                ┊                   HOST
+                                      ┊
+  Claude        braille-mcp           ┊          braille-server            nvim + braille.nvim
+ (agent)        (thin shim)           ┊          (thin router)             (all the brains)
+    │                 │               ┊             │                       │
+    │  call_tool      │  POST /call   ┊             │                       │
+    │  {tool,args}    │  {tool,args}  ┊             │  exec_lua dispatch    │
+    ├────────────────▶├───────────────╂────────────▶├──────────────────────▶│
+    │    stdio        │   HTTP / JSON ┊             │  msgpack-RPC          │ handler runs:
+    │    (MCP)        │  BRAILLE_HOST ┊             │  v:servername sock    │ path-confined,
+    │                 │  :BRAILLE_PORT┊             │                       │ never clobbers edits
+    │                 │               ┊             │                       │
+    │  prose          │  envelope     ┊             │  envelope             │
+    │◀───────────────◀┤───────────────╂────────────◀┤───────────────────────┤ {ok, result,
+    │ (translated)    │  (verbatim)   ┊             │  (verbatim)           │ warnings, error}
+    │                 │               ┊             │                       │
 ```
+
+The **VM↔host boundary is the HTTP hop** (the `┊` line); the msgpack-RPC hop is
+host-internal. The tool catalog flows the *other* way — `list_tools` → `GET /tools` → Lua
+`manifest()` reflects the descriptors **up** the chain on every call, so the server and shim
+store no tool definitions of their own (decision #1). `PROTOCOL.md` §1 carries the same
+diagram plus the manifest-reflection and `:Braille`-handoff diagrams.
 
 Each hop has one job:
 

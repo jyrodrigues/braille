@@ -4,12 +4,34 @@ Braille lets a **VM-sandboxed Claude** drive a **single host NeoVim instance** t
 curated, read-mostly set of *display* tools — open/focus a file, jump to lines, highlight,
 select, reload — so the human watching that NeoVim sees what Claude is pointing at.
 
+A tool call travels **down** the chain across the VM↔host boundary; the response envelope
+travels **back up** it, translated to prose only at the top:
+
 ```
-[VM]   Claude ──stdio──▶ braille-mcp ──HTTP(BRAILLE_HOST:BRAILLE_PORT)──▶
-[HOST] braille-server ──msgpack-rpc(v:servername socket)──▶ nvim + braille.nvim
+        VM (sandboxed)                ┊                   HOST
+                                      ┊
+  Claude        braille-mcp           ┊          braille-server            nvim + braille.nvim
+ (agent)        (thin shim)           ┊          (thin router)             (all the brains)
+    │                 │               ┊             │                       │
+    │  call_tool      │  POST /call   ┊             │                       │
+    │  {tool,args}    │  {tool,args}  ┊             │  exec_lua dispatch    │
+    ├────────────────▶├───────────────╂────────────▶├──────────────────────▶│
+    │    stdio        │   HTTP / JSON ┊             │  msgpack-RPC          │ handler runs:
+    │    (MCP)        │  BRAILLE_HOST ┊             │  v:servername sock    │ path-confined,
+    │                 │  :BRAILLE_PORT┊             │                       │ never clobbers edits
+    │                 │               ┊             │                       │
+    │  prose          │  envelope     ┊             │  envelope             │
+    │◀───────────────◀┤───────────────╂────────────◀┤───────────────────────┤ {ok, result,
+    │ (translated)    │  (verbatim)   ┊             │  (verbatim)           │ warnings, error}
+    │                 │               ┊             │                       │
 ```
 
-Each hop has exactly one job:
+The server and shim pass the envelope through verbatim; the tool catalog instead flows the
+*other* way — `list_tools` reflects the plugin's `manifest()` up the chain on every call, so
+it is never stored below the plugin. See
+[PROTOCOL.md §1](PROTOCOL.md#1-architecture) for the manifest-reflection and
+[§9](PROTOCOL.md#9-the-braille-handoff--end-to-end-example) for the `:Braille` handoff
+diagrams. Each hop has exactly one job:
 
 | Component        | Path        | Runs on | Role                                                                  |
 |------------------|-------------|---------|----------------------------------------------------------------------|
