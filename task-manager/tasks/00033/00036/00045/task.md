@@ -1,7 +1,7 @@
 ---
 id: "00045"
 title: 'braille-mcp: envelope→prose translation (internal/shim/translate.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00036"
 blocked-by:
@@ -19,6 +19,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:12:55.027720756-03:00
+      commit: 85ae03c
+      change:
+        - claimed
+      editor: 28611a87-3088-4489-9b6b-418eb9f0a3cd
 ---
 Port the PURE translation logic from `mcp/braille_mcp/server.py` (`render_envelope`,
 `ERROR_TEXT`, `WARNING_TEXT`, the disabled marker, the diagnostic-tool reason strings) to Go as
