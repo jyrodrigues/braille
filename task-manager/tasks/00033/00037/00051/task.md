@@ -2,7 +2,7 @@
 id: "00051"
 title: 'Review: PROTOCOL.md §1 + §5.2 still say ''pynvim'' after the §2 cutover edit'
 description: 'PROTOCOL.md is internally inconsistent re: the host<->nvim hop after 00049'
-state: ready
+state: in-progress
 priority: 0
 parent: "00037"
 files:
@@ -18,6 +18,11 @@ history:
       change:
         - state:ready
       editor: Human
+    - at: 2026-06-10T13:41:15.726433321-03:00
+      commit: bf22685
+      change:
+        - claimed
+      editor: e71170b4-81ec-4bb2-b7a9-627953e28eee
 ---
 Cutover task 00049 was scoped (by its own acceptance criteria) to edit ONLY PROTOCOL.md §2 (host<->nvim wording) and §10 (repo layout), keeping the VM-facing contract §4/§5/§6/§7 byte-for-byte identical. That was followed exactly.
 
