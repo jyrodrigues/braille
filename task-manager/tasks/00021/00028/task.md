@@ -1,7 +1,7 @@
 ---
 id: "00028"
 title: Fully type the Lua plugin with LuaLS annotations (no any)
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -30,6 +30,42 @@ history:
       change:
         - claimed
       editor: f344ab94-2ac5-41a3-a7e8-e5c3c83bd422
+    - at: 2026-06-10T03:29:26.69795732-03:00
+      commit: 66f1ed2
+      change:
+        - state:done
+      editor: f344ab94-2ac5-41a3-a7e8-e5c3c83bd422
+completion-summary: |-
+    Annotated all plugin Lua with LuaLS/EmmyLua types: ---@param/---@return on every
+    function in plugin/lua/braille/{init,config,tools,tools_nav,tools_reload,highlight,
+    buffers,paths,register,rpc,ui}.lua, ---@type on weak-inference module state
+    (active_root, registry, options, namespaces, _line_tool), and the shared domain
+    shapes as ---@class/---@alias in a new annotations-only lua/braille/types.lua (---@meta):
+    BrailleHandlerResult, BrailleHandler, BrailleToolDef/BrailleToolSpec, BrailleToolManifestEntry,
+    BrailleEnvelope, BrailleCursor/BrailleBufferInfo/BrailleState, BrailleConfig, BrailleBlock
+    (plus BrailleToolRow owned by ui.lua). Added plugin/.luarc.json and documented the
+    `lua-language-server --check` workflow in plugin/README.md.
+
+    Verified: `lua-language-server 3.18.2 --check plugin/ --checklevel=Hint` (strictest level)
+    reports "no problems found" (empty diagnostics); the earlier return-type-mismatch it caught
+    confirms the annotations are validated, not ignored. plugin/test/run.sh: all 7 specs PASS,
+    so no behavior change.
+
+    Divergences from the task body:
+    - LuaLS ships NO bundled NeoVim `vim` addon, so rather than the task's "configure the addon",
+      I set diagnostics.globals=["vim"] (vim.* treated as an external global -> clean check, no
+      API redeclaration) and documented that an editor addon (neodev/lazydev) provides full
+      in-editor vim typing. Matches the task's "configure it rather than redeclaring the API".
+    - Split the task's single "Tool descriptor" shape into BrailleToolDef (register input,
+      enabled/lockable optional) + BrailleToolSpec (stored, defaults resolved) so manifest/dispatch
+      read concrete booleans without missing-field noise.
+    - Added workspace.ignoreDir=["test"]: a spec uses `seen.goto` (valid LuaJIT contextual keyword
+      but rejected by LuaLS's parser); test specs are out of the typing scope.
+    - One inline `--[[@as string]]` cast in init.get_root (pure annotation, the only code touch):
+      canonical()'s nil/empty passthrough makes its return string?, but getcwd() is never empty.
+    - Handler args typed `table` (matching the BrailleHandler `fun(args: table)` alias) rather than
+      per-tool arg classes, per the task's stated handler signature.
+    - diagnostics.unusedLocalExclude=["_*"] so intentionally-ignored handler params (_args) pass.
 ---
 # Fully type the Lua plugin with LuaLS annotations (no `any`)
 
