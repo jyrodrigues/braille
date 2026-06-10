@@ -1,7 +1,7 @@
 ---
 id: "00046"
 title: 'braille-mcp: MCP server wiring with Go SDK — dynamic tools, stdio, main (internal/shim/mcp.go + cmd/braille-mcp)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00036"
 blocked-by:
@@ -21,6 +21,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:16:44.088265959-03:00
+      commit: 869c7d6
+      change:
+        - claimed
+      editor: c024bb66-792a-4650-8f34-f5cbde41ed01
 ---
 Wire the VM-side stdio MCP shim onto the official Go MCP SDK
 (`github.com/modelcontextprotocol/go-sdk/mcp`, v1.6.x), using the M1 HTTP client and M2
