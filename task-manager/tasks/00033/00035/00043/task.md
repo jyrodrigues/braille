@@ -1,7 +1,7 @@
 ---
 id: "00043"
 title: 'braille-server: host-only operator diagnostics — status file + --status (internal/server/status.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00035"
 blocked-by:
@@ -24,6 +24,22 @@ history:
       change:
         - claimed
       editor: 01289b19-9fb0-4a26-9720-7977cdad76c0
+    - at: 2026-06-10T04:59:00.672004664-03:00
+      commit: 4fc58ae
+      change:
+        - state:done
+      editor: 01289b19-9fb0-4a26-9720-7977cdad76c0
+completion-summary: |-
+    Ported the host-only operator diagnostics to internal/server/status.go: a per-port <cache>/braille-server-<port>.status JSON mirror ({servername, cwd, registered_at}) written atomically (temp+rename) via State.onChange, plus a --status subcommand (printStatus) that reads the file, probes the recorded socket, and prints servername/cwd/registered/idle/reachability. Wired in Main: --status short-circuits before any lock/bind/log side effects; the daemon now constructs State with WithOnChange(writeStatusFile); a clean shutdown clears the file so --status stays honest.
+
+    Divergences from the task body (code is the source of truth):
+    - Used unexported names matching the package convention (statusPath/writeStatusFile/printStatus) instead of the sketch's exported WriteStatusFile/StatusPath/PrintStatus. statusPath(port) takes only the port and uses cacheDir() internally, mirroring the existing pidfilePath(port) — not the sketch's StatusPath(cacheDir, port). printStatus(port, io.Writer) keeps the writer seam for tests; Main passes os.Stdout.
+    - socketReachable already existed in daemon.go (added in S3) and is shared with the idle-watch probe, so I reused it rather than re-defining it in status.go; its test (TestSocketReachableTrueForLiveSocketFalseOtherwise) already exists in daemon_test.go, so I did not duplicate it.
+    - Removed the now-obsolete S3 placeholder TestMainStatusIsReservedNoop from daemon_test.go (superseded by the real status tests).
+    - registered_at is stored as whole unix seconds (ActiveInstance.RegisteredAt.Unix()) rather than Python's sub-second float — enough for the idle/registered display.
+    - gofmt-normalized a pre-existing whitespace misalignment in daemon.go's run().
+
+    Tests (status_test.go): per-port path; write roundtrip+clear (atomic); State.onChange mirror on register/switch/no-op-deregister/real-deregister/clear; --status no-instance/live-reachable/dead-unreachable via Main+captured stdout; --status short-circuits before bind; and the invariant check that GET /status is 404 (no VM-facing surface). All server tests pass; go build/vet/gofmt clean; manual --status smoke test prints the no-instance line, exit 0.
 ---
 Port the host-only operator diagnostics from `server/braille_server/daemon.py` (the
 status-file mirror + `--status` reader + socket-reachable probe). PROTOCOL.md §8 "Operator
