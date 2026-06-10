@@ -1,7 +1,7 @@
 ---
 id: "00030"
 title: 'Research: rewrite Python components in a typed language (Go-first, branching)'
-state: in-progress
+state: done
 priority: 0
 parent: "00021"
 domains:
@@ -27,6 +27,49 @@ history:
       change:
         - claimed
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T03:51:09.417020743-03:00
+      commit: 11f901c
+      change:
+        - state:done
+      editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+completion-summary: |-
+    Branch taken: GO MIGRATION (the Go branch). Both gating conditions held:
+    (1) a STANDARD/official Go MCP SDK exists — github.com/modelcontextprotocol/go-sdk v1.6.x,
+    Google-maintained, stdio + dynamic tool lists (AddReceivingMiddleware to intercept
+    tools/list+tools/call, raw CallToolParamsRaw handlers for forwarding arbitrary names,
+    AddTool/RemoveTools + tools/list_changed) — matching the Python low-level Server; and
+    (2) our OWN thin NeoVim msgpack-RPC connector is feasible (LOW-MEDIUM risk): the whole surface
+    is dial a unix socket + nvim_exec_lua(code,args) -> decoded result + disconnect handling, doable
+    with a vetted msgpack codec + own RPC framing (~few hundred lines). neovim/go-client (Dial/
+    ExecLua/Close, official but passively maintained since 2022) noted as fallback only. Since the
+    ONLY disqualifier was "no Go MCP SDK", the typed-language comparison branch (Rust/Zig/...->TS)
+    was NOT produced.
+
+    Deliverable: findings artifact go-migration-findings.md attached to this task (00030), AND a
+    detailed Python->Go migration task DAG created in READY state under NEW top-level parent 00033
+    (referenced parent 00021). DAG (17 tasks): 00033 -> 4 phase parents (00034 foundation+connector,
+    00035 server, 00036 shim, 00037 integration/dist/cutover) -> 12 leaves:
+    00038 Go foundation (module + shared internal/protocol + internal/config); 00039 own nvimrpc
+    connector (<-00038); server: 00040 state (<-00038), 00041 router/5 endpoints (<-00040,00039),
+    00042 daemon lifecycle/pidfile/idle-watch/signals (<-00041), 00043 host-only --status diag
+    (<-00042); shim: 00044 HTTP client (<-00038), 00045 envelope->prose translation (<-00038),
+    00046 Go-SDK MCP wiring/dynamic tools/stdio (<-00044,00045); finalize: 00047 integration+parity
+    sweep (<-00043,00046), 00048 single-binary distribution replacing pyproject/uv (<-00043,00046),
+    00049 cutover: remove Python + update PROTOCOL.md §2/§10 + braille-architecture.md (<-00047,00048).
+
+    Key engineering findings baked into the task bodies: the contract is frozen (only PROTOCOL.md §2
+    host<->nvim wording + §10 layout change; VM-facing §4/§5/§6/§7 byte-identical; plugin/ untouched);
+    the Python single-thread-HTTPServer + Connection:close + main-thread-signal contortions are
+    pynvim/asyncio artifacts that DROP under Go net/http + own connector — preserve only the
+    observable contract (serialized nvim RPC, dead-socket -> no_active_instance, expected conditions
+    never 500); envelope+codes go in a shared internal/protocol package (DRY, shapes-only, not tool
+    logic). Divergence from task body: created the migration under a NEW top-level parent (00033)
+    rather than nesting under 00021, since it is a distinct large initiative (00021 is the
+    enhancements-triage umbrella); also applied the task-creation domain guide directly with `tm
+    create` instead of the interactive /tm-plan skill, since this is an autonomous worker (no user to
+    interview). Domains: only braille-architecture fits the implementation leaves (no `go` domain
+    exists); flagged the genuine owner decisions (module path, msgpack codec choice) inline in the
+    relevant task bodies with recommended defaults rather than blocking.
 ---
 # Research: rewrite the Python components in a typed language (Go-first, branching)
 
