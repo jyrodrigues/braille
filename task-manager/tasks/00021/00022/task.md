@@ -1,7 +1,7 @@
 ---
 id: "00022"
 title: Expose a stable MCP tool list; annotate disabled tools instead of dropping them
-state: in-progress
+state: done
 priority: 2
 parent: "00021"
 domains:
@@ -21,6 +21,12 @@ history:
       change:
         - claimed
       editor: db0d25ef-4175-4bbc-9f3a-4ac032a974c9
+    - at: 2026-06-10T02:38:59.198715912-03:00
+      commit: "5816088"
+      change:
+        - state:done
+      editor: db0d25ef-4175-4bbc-9f3a-4ac032a974c9
+completion-summary: 'Made the MCP tool list stable: fetch_tools now builds a types.Tool for EVERY tool in the manifest (enabled or not) instead of dropping disabled ones. A disabled tool (enabled is False) keeps its name and input_schema unchanged and only gets a DISABLED_MARKER suffix appended to its description (''Currently DISABLED by the user in NeoVim — calling it will return tool_disabled until they re-enable it.''). Connection-state handling is untouched: unreachable / no-instance still swaps the whole list for the single braille_status diagnostic, and an empty manifest still falls back to the diagnostic. Updated the module + fetch_tools docstrings to state the stable-list policy and its rationale (prompt-cache stability + no tool flapping). PROTOCOL.md §4.4 reworded from ''The MCP decides whether to surface disabled tools'' to the concrete policy (exposes ALL tools in full, marks disabled ones via description). Tests: replaced test_list_tools_returns_enabled_only with test_list_tools_exposes_full_catalog_including_disabled (asserts reload is present), added test_disabled_tool_is_present_with_marker and test_tool_name_set_is_stable_across_toggle (name set identical with all-enabled vs one-toggled-off); all 18 pass via uv run pytest. tool_disabled call prose is unchanged (existing test_tool_disabled_message still passes). FALLBACK (tools/list_changed): NOT implemented — the stable list makes it unnecessary, since the set of tool names no longer changes on toggle or on the enabled flip. Residual behavior to note: a client that connected while the server was down still sees only braille_status until the harness next calls list_tools; once it re-lists post-connect, the full real tool name set is present (verified by tests). Note: to-do-enhancements.md referenced in the task body does not exist in the repo, so nothing to edit there; diagnose()/braille_status still lists only enabled tools in its prose, which remains accurate and was out of scope.'
 ---
 # Expose a STABLE MCP tool list; annotate disabled tools instead of dropping them
 
