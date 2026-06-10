@@ -1,7 +1,7 @@
 ---
 id: "00022"
 title: Expose a stable MCP tool list; annotate disabled tools instead of dropping them
-state: ready
+state: in-progress
 priority: 2
 parent: "00021"
 domains:
@@ -16,6 +16,11 @@ history:
       change:
         - created
       editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+    - at: 2026-06-10T02:37:05.407481762-03:00
+      commit: 12d1568
+      change:
+        - claimed
+      editor: db0d25ef-4175-4bbc-9f3a-4ac032a974c9
 ---
 # Expose a STABLE MCP tool list; annotate disabled tools instead of dropping them
 

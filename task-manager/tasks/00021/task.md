@@ -2,7 +2,7 @@
 id: "00021"
 title: Braille enhancements from code-walkthrough triage
 description: 'Implement the enhancement backlog captured in to-do-enhancements.md: tool-list stability, server concurrency, instance liveness/diagnostics, persistent highlights, deregister UX, full Lua typing, docs, plus a language-rewrite research spike and a config/allow-list design interview.'
-state: ready
+state: in-progress
 priority: 1
 parent: "00000"
 domains:
