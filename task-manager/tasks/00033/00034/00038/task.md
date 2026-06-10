@@ -1,7 +1,7 @@
 ---
 id: "00038"
 title: 'Go foundation: module, layout, shared internal/protocol + internal/config'
-state: ready
+state: in-progress
 priority: 1
 parent: "00034"
 domains:
@@ -22,6 +22,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T03:51:36.950365946-03:00
+      commit: 4ed8dad
+      change:
+        - claimed
+      editor: bbd985bd-2fdd-4a08-8eee-60e1f5af504c
 ---
 Foundation for the whole Go migration (parent tree 00033). Read the research artifact first:
 `task-manager/tasks/00021/00030/go-migration-findings.md`. Touch **no** Python and **no**

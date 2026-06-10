@@ -2,7 +2,7 @@
 id: "00034"
 title: Phase 1 — Go foundation & NeoVim msgpack-RPC connector
 description: Go module scaffolding, shared protocol/config packages, and the own thin nvim connector.
-state: ready
+state: in-progress
 priority: 1
 parent: "00033"
 history:

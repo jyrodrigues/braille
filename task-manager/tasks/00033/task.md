@@ -2,7 +2,7 @@
 id: "00033"
 title: Migrate Braille Python components (braille-server + braille-mcp) to Go
 description: 'Port the two Python components to a single Go module: own thin msgpack-RPC nvim connector + official Go MCP SDK. Preserve PROTOCOL.md contract and all invariants; leave plugin/ (Lua) untouched. Spawned from research spike 00030 (parent 00021).'
-state: ready
+state: in-progress
 priority: 1
 parent: "00000"
 history:
