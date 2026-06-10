@@ -1,7 +1,7 @@
 ---
 id: "00041"
 title: 'braille-server: HTTP router — 5 endpoints, envelope passthrough (internal/server/router.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00035"
 blocked-by:
@@ -20,6 +20,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:29:24.260790765-03:00
+      commit: eee5d64
+      change:
+        - claimed
+      editor: 3e3df52c-59b0-4265-9c6e-1ad31f7e4c78
 ---
 Port `server/braille_server/app.py` (the thin HTTP router, PROTOCOL.md §4/§5) to Go on top of
 `internal/server/state.go` (S1) and `internal/nvimrpc` (NV). Read both source files and
