@@ -1,7 +1,7 @@
 ---
 id: "00023"
 title: Fix single-threaded server starvation under HTTP/1.1 keep-alive
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 domains:
@@ -22,6 +22,17 @@ history:
       change:
         - claimed
       editor: b174ec40-cf74-40a2-9e7f-68394a71fe61
+    - at: 2026-06-10T02:44:05.763274782-03:00
+      commit: "03142e0"
+      change:
+        - state:done
+      editor: b174ec40-cf74-40a2-9e7f-68394a71fe61
+completion-summary: |-
+    Implemented option 1 (disable keep-alive), the recommended fix. In _BrailleHandler._send, set self.close_connection=True and send a 'Connection: close' header on every response, so BaseHTTPRequestHandler.handle() returns after one request instead of looping/blocking on the same socket's next request. This frees the single serving thread to accept new connections, removing the starvation while keeping plain HTTPServer (NOT ThreadingHTTPServer) — so the main-thread pynvim-attach invariant is untouched. Updated the module docstring + a class comment to explain the keep-alive decision alongside the existing main-thread rationale.
+
+    No change needed to mcp/client.py: httpx transparently reconnects on Connection: close (verified live — 5 pooled calls, no errors, reconnects after server-side close).
+
+    Tests: added two regression tests to test_app.py — test_http_response_forces_connection_close (asserts the header + that the server drops the socket, recv hits EOF) and test_idle_keepalive_connection_does_not_starve_new_client (held-open client A must not block client B on the one thread). Both fail (time out) against the pre-fix code and pass after, confirming they are real guards. Full suite green: 36 server tests (incl. live-nvim + the serve_forever ThreadingHTTPServer regression guard) + 18 mcp tests.
 ---
 # Fix single-threaded server starvation under HTTP/1.1 keep-alive
 
