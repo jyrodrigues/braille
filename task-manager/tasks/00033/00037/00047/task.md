@@ -1,7 +1,7 @@
 ---
 id: "00047"
 title: 'Integration & test-parity sweep: live nvim e2e + audit vs Python suites'
-state: ready
+state: in-progress
 priority: 1
 parent: "00037"
 blocked-by:
@@ -22,6 +22,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:59:30.935608137-03:00
+      commit: 4d9d62f
+      change:
+        - claimed
+      editor: 74492293-dcd5-49e3-9748-ff7fb86aba92
 ---
 Cross-cutting verification that the Go port matches the Python behavior end-to-end. Depends on
 the full server (S4/00043) and shim (M3/00046). Read the three Python test files (the parity
