@@ -2,7 +2,7 @@
 id: "00050"
 title: Rewrite TESTING.md runbook for the Go build (drop uv/pynvim/test-e2e.sh)
 description: TESTING.md is stale after the Python->Go cutover (00049)
-state: ready
+state: in-progress
 priority: 1
 parent: "00037"
 files:
@@ -13,6 +13,11 @@ history:
       change:
         - created
       editor: f754b059-e3a9-4c88-8df2-f89946234f36
+    - at: 2026-06-10T05:34:25.114580467-03:00
+      commit: 507186f
+      change:
+        - claimed
+      editor: c7c5f11a-be78-4da6-8d46-a7227ce2acc4
 ---
 The Python->Go cutover (00049) deleted server/ + mcp/ (Python) and the dead Python e2e harness (test/e2e.sh + test/fake_mcp_client.py). TESTING.md still documents the Python world and now references removed paths/tools.
 
