@@ -74,9 +74,10 @@ Each hop has exactly one job:
   error/warning codes in §5. Owns **no** tool logic.
 - **`braille-server` (host, thin router):** tracks the one active instance
   `{servername, cwd}`. On `/tools` and `/call` it attaches to the active NeoVim socket
-  via **pynvim** and calls the plugin's Lua `manifest()` / `dispatch(tool, args)` via
-  `exec_lua`, passing the result straight through. Owns **no** tool logic. Also owns the
-  daemon lifecycle (auto-started, single-instance, idle self-terminating).
+  via its own msgpack-RPC connector (`internal/nvimrpc`) and calls the plugin's Lua
+  `manifest()` / `dispatch(tool, args)` via `exec_lua`, passing the result straight
+  through. Owns **no** tool logic. Also owns the daemon lifecycle (auto-started,
+  single-instance, idle self-terminating).
 - **`braille.nvim` (host, all the brains):** owns the tool registry, every handler's
   behavior, path confinement, the `:Braille` handoff + daemon auto-start, the
   `:BrailleTools` toggle UI, and the passive `<C-l>` highlight clear.
@@ -304,11 +305,13 @@ require('braille.rpc').manifest()        -- → table → JSON array of tool des
 require('braille.rpc').dispatch(tool, args)  -- → envelope table {ok, result, warnings, error}
 ```
 
-The server calls these via pynvim `exec_lua`:
+The server calls these through its own msgpack-RPC connector (`internal/nvimrpc`), which
+issues `nvim_exec_lua` (illustrative — the Lua entry points and envelope shapes above are
+the contract, not this call form):
 
-```python
-nvim.exec_lua("return require('braille.rpc').manifest()")
-nvim.exec_lua("return require('braille.rpc').dispatch(...)", tool, args)
+```go
+client.ExecLua(servername, "return require('braille.rpc').manifest()")
+client.ExecLua(servername, "return require('braille.rpc').dispatch(...)", tool, args)
 ```
 
 `manifest()` returns the tool descriptor list (the `tools` array of §4.4). `dispatch()`
