@@ -107,8 +107,9 @@ node that holds the single active-instance slot.
 
 - **VM ↔ host:** HTTP/1.1, JSON bodies, `Content-Type: application/json`. All request
   and response bodies are UTF-8 JSON objects.
-- **host ↔ nvim:** msgpack-RPC over the NeoVim socket at `v:servername`, via pynvim
-  `exec_lua`. This hop is internal; Claude and the MCP never see it.
+- **host ↔ nvim:** msgpack-RPC over the NeoVim socket at `v:servername`, via our own
+  msgpack-RPC connector (`internal/nvimrpc`). This hop is internal; Claude and the MCP
+  never see it.
 - All line numbers in this protocol are **1-based**, matching NeoVim. Columns are
   **0-based byte columns** (NeoVim `nvim_win_get_cursor` convention) unless noted.
 - All ranges `[start, end]` are **inclusive** of both endpoints.
@@ -647,13 +648,18 @@ Claude asks the MCP to list tools, then to jump to a range:
 braille/
 ├── PROTOCOL.md            ← this file (the contract)
 ├── README.md              ← overview, links here
+├── go.mod, go.sum         ← single Go module `braille` (two binaries below)
+├── Makefile               ← build / install / clean the two binaries
 ├── plugin/                ← braille.nvim (Lua, host)
 │   ├── README.md
 │   └── lua/braille/       ← rpc.lua, tools.lua, paths.lua, buffers.lua, highlight.lua, …
-├── server/                ← braille-server (Python, host)
-│   ├── pyproject.toml     ← [project.scripts] braille-server
-│   └── braille_server/    ← daemon.py, …
-└── mcp/                   ← braille-mcp (Python, VM)
-    ├── pyproject.toml     ← [project.scripts] braille-mcp
-    └── braille_mcp/       ← server.py, …
+├── cmd/                   ← binary entry points (names match the plugin's server_cmd)
+│   ├── braille-server/    ← main.go → internal/server (host daemon + HTTP router)
+│   └── braille-mcp/       ← main.go → internal/shim (VM stdio MCP shim)
+└── internal/              ← shared, non-public Go packages
+    ├── protocol/          ← envelope, error/warning codes, §6.0 state object
+    ├── config/            ← BRAILLE_HOST / BRAILLE_PORT env (§3)
+    ├── nvimrpc/           ← own msgpack-RPC NeoVim connector (host ↔ nvim, §2)
+    ├── server/            ← braille-server: state, router, daemon lifecycle, status
+    └── shim/              ← braille-mcp: HTTP client, envelope translation, MCP wiring
 ```

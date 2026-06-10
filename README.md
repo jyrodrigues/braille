@@ -35,8 +35,8 @@ diagrams. Each hop has exactly one job:
 
 | Component        | Path        | Runs on | Role                                                                  |
 |------------------|-------------|---------|----------------------------------------------------------------------|
-| **`braille-mcp`**| `mcp/`      | VM      | thin stdio MCP shim next to Claude; relays the live tool manifest and forwards calls over HTTP. Owns no tool logic. |
-| **`braille-server`** | `server/`| host  | thin HTTP router + daemon lifecycle; attaches to the active NeoVim socket via pynvim. Owns no tool logic. |
+| **`braille-mcp`**| `cmd/braille-mcp`      | VM      | thin stdio MCP shim next to Claude; relays the live tool manifest and forwards calls over HTTP. Owns no tool logic. |
+| **`braille-server`** | `cmd/braille-server`| host  | thin HTTP router + daemon lifecycle; attaches to the active NeoVim socket via its own msgpack-RPC connector (`internal/nvimrpc`). Owns no tool logic. |
 | **`braille.nvim`** | `plugin/` | host    | the Lua plugin; **all the brains** — the tool registry, every handler, path confinement, `:Braille`/`:BrailleTools`, the passive `<C-l>` clear. |
 
 ## Design goals
@@ -222,8 +222,10 @@ human fixes it. The full Claude-facing prose for each code is in
 ## Testing
 
 - **[TESTING.md](TESTING.md)** — the manual runbook (real VM↔host setup, happy-path
-  walkthrough, and a failure drill for every error/warning) plus the automated end-to-end
-  harness `test/e2e.sh`, which drives all three components headless on `127.0.0.1`.
+  walkthrough, and a failure drill for every error/warning).
+- **`go test ./...`** — the automated suite, including a live-nvim integration test that
+  drives the whole host-side chain (HTTP → router → msgpack-RPC connector → real NeoVim
+  with `braille.nvim`) plus a full VM↔host shim test, both headless on `127.0.0.1`.
 
 ## Repository layout
 
@@ -231,12 +233,11 @@ human fixes it. The full Claude-facing prose for each code is in
 braille/
 ├── PROTOCOL.md     ← the wire contract (shapes)
 ├── README.md       ← this file (overview)
-├── TESTING.md      ← runbook + automated e2e
+├── TESTING.md      ← manual runbook
+├── go.mod, go.sum  ← single Go module `braille`
 ├── Makefile        ← build / install / test / vet / fmt / clean
+├── .goreleaser.yaml← static release builds for both binaries
 ├── cmd/            ← Go entry points: braille-server, braille-mcp
 ├── internal/       ← Go implementation (server, shim, nvimrpc, protocol, config)
-├── plugin/         ← braille.nvim (Lua, host) — see plugin/README.md
-├── server/         ← braille-server — original Python (superseded by the Go build; removed in cutover)
-├── mcp/            ← braille-mcp — original Python (superseded by the Go build; removed in cutover)
-└── test/           ← e2e.sh + fake_mcp_client.py
+└── plugin/         ← braille.nvim (Lua, host) — see plugin/README.md
 ```
