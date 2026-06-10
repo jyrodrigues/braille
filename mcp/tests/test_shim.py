@@ -104,7 +104,9 @@ def unreachable_handler(request: httpx.Request) -> httpx.Response:
 # ── list_tools ────────────────────────────────────────────────────────────────
 
 
-def test_list_tools_returns_enabled_only():
+def test_list_tools_exposes_full_catalog_including_disabled():
+    """Stable list: disabled tools are NOT dropped, so the name set never flaps."""
+
     async def run():
         client = make_client(server_handler)
         try:
@@ -114,10 +116,49 @@ def test_list_tools_returns_enabled_only():
 
     tools = anyio.run(run)
     names = [t.name for t in tools]
-    assert names == ["get_state", "goto"]  # reload is disabled → hidden
+    assert names == ["get_state", "goto", "reload"]  # reload disabled but still present
     state = next(t for t in tools if t.name == "get_state")
-    assert state.description == "Return what the user currently sees in NeoVim."
+    assert state.description == "Return what the user currently sees in NeoVim."  # unchanged
     assert state.inputSchema["additionalProperties"] is False
+
+
+def test_disabled_tool_is_present_with_marker():
+    """The disabled tool keeps its name/schema; only its description gains the marker."""
+
+    async def run():
+        client = make_client(server_handler)
+        try:
+            return await fetch_tools(client)
+        finally:
+            await client.aclose()
+
+    tools = anyio.run(run)
+    reload = next(t for t in tools if t.name == "reload")
+    assert reload.description.startswith("Re-read a buffer from disk.")  # original kept
+    assert "DISABLED by the user in NeoVim" in reload.description
+    assert "tool_disabled" in reload.description
+
+
+def test_tool_name_set_is_stable_across_toggle():
+    """Toggling a tool off changes only its description, never the set of names."""
+
+    def all_enabled(request):
+        manifest = json.loads(json.dumps(MANIFEST))  # deep copy
+        for t in manifest["tools"]:
+            t["enabled"] = True
+        return httpx.Response(200, json=manifest)
+
+    async def names_for(handler):
+        client = make_client(handler)
+        try:
+            tools = await fetch_tools(client)
+            return [t.name for t in tools]
+        finally:
+            await client.aclose()
+
+    enabled_names = anyio.run(lambda: names_for(all_enabled))
+    toggled_names = anyio.run(lambda: names_for(server_handler))  # reload disabled
+    assert enabled_names == toggled_names
 
 
 def test_list_tools_disconnected_yields_diagnostic():

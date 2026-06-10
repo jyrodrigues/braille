@@ -3,10 +3,12 @@
 This is the thin end of the wire contract (PROTOCOL.md). It owns **no** tool logic:
 
 - `list_tools` re-fetches the live manifest from braille-server on *every* call (so a
-  `:BrailleTools` toggle on the host takes effect immediately) and exposes the enabled
-  tools to Claude. When the host is unreachable or no NeoVim instance is connected, it
-  exposes a single diagnostic tool (`braille_status`) instead, so the failure is visible
-  the moment Claude tries to act.
+  `:BrailleTools` toggle on the host is reflected immediately) and exposes a **stable**
+  list to Claude: the full catalog, with disabled tools kept in place but annotated in
+  their description rather than dropped. Holding the tool *names* constant avoids busting
+  the LLM prompt cache and stops tools flapping in/out between turns. When the host is
+  unreachable or no NeoVim instance is connected, it exposes a single diagnostic tool
+  (`braille_status`) instead, so the failure is visible the moment Claude tries to act.
 - `call_tool` forwards `{tool, args}` to the server and translates the response envelope
   — especially every error/warning code in §5 — into clear Claude-facing prose.
 
@@ -33,6 +35,14 @@ logger = logging.getLogger("braille_mcp")
 # one tool the shim "owns": it carries no display capability, only connection state.
 DIAGNOSTIC_TOOL = "braille_status"
 _EMPTY_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
+
+# Appended to a tool's description when the user has toggled it off in :BrailleTools. The
+# tool stays in the list (so the tool *names* the model sees are stable — see fetch_tools)
+# and a call still returns a clean tool_disabled; this just tells the model why.
+DISABLED_MARKER = (
+    "\n\n(Currently DISABLED by the user in NeoVim — calling it will return "
+    "tool_disabled until they re-enable it.)"
+)
 
 # Fatal error codes (PROTOCOL.md §5.3) → Claude-facing prose. `.format` is fed host/port/
 # tool, and ignores placeholders a given message doesn't use.
@@ -119,10 +129,18 @@ def render_envelope(envelope: dict, *, tool: str, host: str, port: int) -> Tuple
 
 
 async def fetch_tools(client: BrailleClient) -> list:
-    """Build the MCP tool list from the live manifest.
+    """Build a STABLE MCP tool list from the live manifest.
 
-    Connected → the enabled tools the plugin advertises. Unreachable or no active
-    instance → a single diagnostic tool whose description already states the problem, so
+    Policy: when connected, expose the *full* catalog — every tool the plugin advertises,
+    enabled or not. A disabled tool stays in the list with its name unchanged; only its
+    description gets the `DISABLED_MARKER` suffix. Keeping the set of tool *names* constant
+    across `:BrailleTools` toggles (and across an enabled→disabled flip) avoids busting the
+    LLM prompt cache and stops tools "flapping" in and out under the model between turns. A
+    call to a disabled tool already returns a clean `tool_disabled` (PROTOCOL.md §5.3), so
+    leaving it visible is graceful, not a trap.
+
+    Connection state is still reflected by swapping the *whole* list: unreachable or no
+    active instance → a single diagnostic tool whose description states the problem, so
     Claude can call it to re-check after the user fixes things.
     """
     cfg = client.config
@@ -136,21 +154,22 @@ async def fetch_tools(client: BrailleClient) -> list:
 
     tools = []
     for desc in manifest.get("tools", []):
-        if not desc.get("enabled", True):
-            continue  # disabled tools are hidden; a stale call still yields tool_disabled
         name = desc.get("name")
         if not name:
             continue
+        description = desc.get("description") or ""
+        if desc.get("enabled") is False:
+            description += DISABLED_MARKER  # visible but annotated, not dropped
         tools.append(
             types.Tool(
                 name=name,
-                description=desc.get("description") or "",
+                description=description,
                 inputSchema=desc.get("input_schema") or {"type": "object"},
             )
         )
     if not tools:
-        # Connected but nothing enabled (get_state is meant to be unlockable, so this is
-        # unexpected) — still give Claude the diagnostic so the state is explainable.
+        # Connected but the manifest is empty (get_state is meant to be unlockable, so this
+        # is unexpected) — still give Claude the diagnostic so the state is explainable.
         return [_diagnostic_tool(_no_instance_reason())]
     return tools
 

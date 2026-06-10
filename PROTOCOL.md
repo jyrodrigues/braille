@@ -176,8 +176,12 @@ MCP calls this on every `list_tools`.
 ```
 
 - `tools` reflects every tool the plugin advertises, **including disabled ones**
-  (`enabled:false`). The MCP decides whether to surface disabled tools to Claude; the
-  manifest is the full truth.
+  (`enabled:false`); the manifest is the full truth. The MCP exposes this list to Claude
+  **in full and stable**: it surfaces *all* tools (it does not drop disabled ones) and
+  marks a disabled tool by appending a note to its `description` rather than removing it.
+  Holding the set of tool *names* constant across `:BrailleTools` toggles avoids busting
+  the LLM prompt cache and stops tools flapping in/out between turns; a call to a disabled
+  tool still returns `tool_disabled` (§5.3), so leaving it visible is graceful.
 - If the registered socket is unreachable (instance exited without deregistering), the
   server clears the active slot and returns `{"connected":false,"tools":[]}`.
 
