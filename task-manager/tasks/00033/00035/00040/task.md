@@ -1,7 +1,7 @@
 ---
 id: "00040"
 title: 'braille-server: active-instance state slot + idle clock (internal/server/state.go)'
-state: in-progress
+state: done
 priority: 1
 parent: "00035"
 blocked-by:
@@ -24,6 +24,12 @@ history:
       change:
         - claimed
       editor: e929e272-071d-4634-9304-f8e61bb15f6c
+    - at: 2026-06-10T04:28:59.283926004-03:00
+      commit: f90bc82
+      change:
+        - state:done
+      editor: e929e272-071d-4634-9304-f8e61bb15f6c
+completion-summary: 'Ported state.py to internal/server/state.go: ActiveInstance (Servername/Cwd/RegisteredAt wall-clock) + thread-safe State single-slot holder with injectable monotonic clock and onChange callback. Register returns previous cwd + resets idle clock; Deregister clears only on matching servername (no-op otherwise, no onChange); Clear unconditional (onChange only if changed); Touch resets idle; IdleSeconds() uses injected clock. Used a plain sync.Mutex instead of Python''s RLock (justified: onChange is the only callback and fires OUTSIDE the lock, so no re-entrancy) and a process-monotonic default clock via time.Since(base). Default clock is per-State (differences cancel) rather than a global time.monotonic. state_test.go mirrors the Python parity cases (register-returns-previous-and-replaces, register/touch reset idle via scripted clock, deregister-only-clears-matching, onChange-mirrors) plus extra Go-specific guards: RegisteredAt-is-wall-clock, onChange-fires-outside-lock (deadlock guard), and a -race concurrency test. go test (plain + -race), go vet, gofmt, and full-module build all pass.'
 ---
 Port `server/braille_server/state.py` to Go. This is the single active-instance slot + idle
 clock (PROTOCOL.md invariant #2, §8). Pure, no HTTP, no nvim. Read the source file and
