@@ -14,9 +14,10 @@
 // still a raw AF_UNIX dial — cheap, thread-safe, and authoritative against a stale
 // socket *file* a crashed instance can leave behind.
 //
-// The host-only `--status` diagnostics + status-file mirror are a SEPARATE task (S4);
-// here `--status` is parsed and reserved (a no-op exit 0), and the daemon constructs
-// State so S4 can plug its status-file writer into the onChange hook (see Main).
+// The host-only `--status` diagnostics + status-file mirror live in status.go: `--status`
+// short-circuits before any side effects to print the active instance, and the daemon
+// constructs State with a status-file writer plugged into the onChange hook so the file
+// mirror updates on every register/deregister/clear (see Main).
 package server
 
 import (
@@ -71,7 +72,7 @@ type args struct {
 // host/port flag *defaults* are seeded from config.FromEnv (BRAILLE_HOST/BRAILLE_PORT,
 // empty treated as unset), so an explicit flag always wins, exactly like argparse
 // seeding defaults from the environment. --idle-timeout/--log-level are flag-only
-// (no documented env); --status is reserved for S4 (parsed here, handled there).
+// (no documented env); --status is the host-only diagnostic handled in status.go.
 func parseArgs(argv []string) (args, error) {
 	cfg := config.FromEnv() // the env layer: flag-only defaults fall back to these
 	var a args
@@ -83,7 +84,8 @@ func parseArgs(argv []string) (args, error) {
 	fs.StringVar(&a.logLevel, "log-level", defaultLogLevel,
 		"Log verbosity: debug|info|warning|error|critical (default: info).")
 	fs.BoolVar(&a.status, "status", false,
-		"Host-operator diagnostic: print the active instance for --port and exit (S4).")
+		"Host-operator diagnostic: print the active instance for --port and exit. "+
+			"Reads the daemon's status file; never queries the VM-facing API.")
 	if err := fs.Parse(argv); err != nil {
 		return args{}, err
 	}
@@ -293,8 +295,8 @@ func run(srv *http.Server, ln net.Listener, state *State, nvim *nvimrpc.Client, 
 	}()
 
 	err := srv.Serve(ln)
-	cancel()      // stop the signal handler + idle watch
-	<-watchDone   // let the watcher unwind before we close the connector
+	cancel()    // stop the signal handler + idle watch
+	<-watchDone // let the watcher unwind before we close the connector
 	nvim.CloseAll()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -315,10 +317,11 @@ func Main(argv []string) int {
 		return 2 // flag package already printed usage/the error to stderr
 	}
 
-	// --status is a short-lived host-operator query (S4), not a daemon start. Reserved
-	// here as a no-op exit 0 — it must never bind a port or spawn a daemon.
+	// --status is a short-lived host-operator query, not a daemon start: print the
+	// active instance from the status file and exit BEFORE any logging/lock/bind side
+	// effects. It must never bind a port or spawn a daemon (status.go).
 	if a.status {
-		return 0
+		return printStatus(a.port, os.Stdout)
 	}
 
 	logger := setupLogging(a.logLevel)
@@ -350,16 +353,20 @@ func Main(argv []string) int {
 		return 1
 	}
 
-	// S4 plugs its host-only status-file writer in here via WithOnChange — the daemon
-	// owns the State so the mirror updates on every register/deregister/clear.
-	state := NewState()
+	// Mirror the active instance to the host-only status file on every register/clear:
+	// the daemon owns the State, so its onChange keeps `--status` honest (status.go).
+	sPath := statusPath(a.port)
+	state := NewState(WithOnChange(func(inst *ActiveInstance) { writeStatusFile(sPath, inst) }))
 	nvim := nvimrpc.New()
 	srv := &http.Server{Handler: NewRouter(state, nvim, logger)}
 
 	lock.WritePid()
 	logger.Info("braille-server listening", "host", a.host, "port", a.port, "idle_timeout", a.idleTimeout)
 
-	if err := run(srv, ln, state, nvim, a.idleTimeout, logger); err != nil {
+	err = run(srv, ln, state, nvim, a.idleTimeout, logger)
+	// Clean exit of the owning daemon: drop our stale identity so `--status` stays honest.
+	writeStatusFile(sPath, nil)
+	if err != nil {
 		logger.Error("server error", "err", err)
 		return 1
 	}

@@ -264,14 +264,6 @@ func TestSocketReachableTrueForLiveSocketFalseOtherwise(t *testing.T) {
 
 // ── End-to-end Main() ─────────────────────────────────────────────────────────────
 
-func TestMainStatusIsReservedNoop(t *testing.T) {
-	// --status is parsed and reserved here (S4 implements the diagnostic). It must
-	// exit 0 without binding a port or spawning a daemon.
-	if rc := Main([]string{"--status", "--port", "8801"}); rc != 0 {
-		t.Fatalf("Main --status rc = %d, want 0", rc)
-	}
-}
-
 func TestMainSelfTerminatesWhenIdle(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	port := freePort(t)
