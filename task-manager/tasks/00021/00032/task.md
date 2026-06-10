@@ -1,7 +1,7 @@
 ---
 id: "00032"
 title: Fix stale README 'highlight' tool-table row (says 'temporary flash, auto-clears ~1.5s'; highlight is now persistent per PROTOCOL §6.4)
-state: in-progress
+state: done
 priority: 0
 parent: "00021"
 files:
@@ -22,4 +22,10 @@ history:
       change:
         - claimed
       editor: 15a8dfaf-282d-4633-981d-e1404854554e
+    - at: 2026-06-10T11:16:54.281832927-03:00
+      commit: 0c7b0a6
+      change:
+        - state:done
+      editor: 15a8dfaf-282d-4633-981d-e1404854554e
+completion-summary: 'Fixed the stale README tool-table ''highlight'' row: replaced ''**Temporary** flash, auto-clearing after ~1.5s'' with ''**Persistent** highlight via extmarks; no auto-clear timer; does not move the cursor; cleared by clear/next highlight|select/<C-l>'', matching PROTOCOL §6.4. Diverged slightly from the title''s narrow scope: also fixed the adjacent ''clear'' row, which still said ''leaves an in-flight flash alone'' — a direct consequence of the same stale flash assumption that would have made the table self-contradictory; it now reads ''Clear all persistent braille highlights (the BrailleSelect extmarks set by highlight/select)'', matching §6.6. Left the ''select'' row''s pre-existing ''next select'' wording (should be ''next highlight/select'') untouched as out of scope. Only README.md changed; committed as 0c7b0a6.'
 ---

@@ -2,7 +2,7 @@
 id: "00021"
 title: Braille enhancements from code-walkthrough triage
 description: 'Implement the enhancement backlog captured in to-do-enhancements.md: tool-list stability, server concurrency, instance liveness/diagnostics, persistent highlights, deregister UX, full Lua typing, docs, plus a language-rewrite research spike and a config/allow-list design interview.'
-state: in-progress
+state: backlog
 priority: 1
 parent: "00000"
 domains:
@@ -22,5 +22,10 @@ history:
       commit: ac4e699
       change:
         - state:in-progress
+      editor: 15a8dfaf-282d-4633-981d-e1404854554e
+    - at: 2026-06-10T11:16:54.294924893-03:00
+      commit: 0c7b0a6
+      change:
+        - state:backlog
       editor: 15a8dfaf-282d-4633-981d-e1404854554e
 ---
