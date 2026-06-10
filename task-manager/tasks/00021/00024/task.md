@@ -1,7 +1,7 @@
 ---
 id: "00024"
 title: Host-side 'who is connected' diagnostic (braille-server --status + register logging)
-state: in-progress
+state: done
 priority: 1
 parent: "00021"
 blocked-by:
@@ -26,6 +26,12 @@ history:
       change:
         - claimed
       editor: d25e911a-26a2-4eb5-8b64-72de1ef9077f
+    - at: 2026-06-10T02:52:55.69619158-03:00
+      commit: 548a55b
+      change:
+        - state:done
+      editor: d25e911a-26a2-4eb5-8b64-72de1ef9077f
+completion-summary: 'Added host-only ''who is connected'' diagnostic. Chose the FILE-BASED mechanism over a /status HTTP endpoint: the daemon binds the host gateway IP (so the VM could reach a /status route without a fragile source-address guard), and a file side channel adds zero VM-facing surface — keeping invariant #3 (Claude never sees socket/instance IDs) intact. Implementation: (1) new ServerState.on_change(active) callback fires on register/deregister/clear (outside the lock; single request-thread writer); (2) daemon mirrors {servername,cwd,registered_at} to a per-port file ~/.cache/braille/braille-server-<port>.status (atomic tmp+replace, removed on clear and on clean daemon shutdown); (3) ''braille-server --status'' short-circuits before any logging/lock/bind, reads that file, probes the socket via a raw AF_UNIX connect (no pynvim import) for live/dead status, and prints servername/cwd/registered-time/idle-seconds/reachable, or ''no active instance'', exit 0; (4) INFO logs added in app.py for register (servername+cwd+previous), deregister (only on actual clear), and dead-socket clear in /tools and /call. Divergence from task body: idle is reported as ''seconds since register'' (the persisted figure) since the live idle clock is in-memory monotonic and the task specified writing the file only on register/clear, not on every touch — labeled honestly in the output. PROTOCOL.md §3 + §8 document --status, the status file, and the log lines as host-only and explicitly NOT part of the VM contract. Tests: 11 new (8 in test_daemon.py, 3 in test_app.py); full suite 47 passed incl. live-nvim integration. Manual end-to-end check confirmed all acceptance criteria.'
 ---
 # Host-side "who is connected" diagnostic (operator visibility)
 
