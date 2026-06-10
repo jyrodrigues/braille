@@ -1,0 +1,88 @@
+---
+id: "00024"
+title: Host-side 'who is connected' diagnostic (braille-server --status + register logging)
+state: ready
+priority: 1
+parent: "00021"
+blocked-by:
+    - "00023"
+domains:
+    - braille-architecture
+files:
+    - server/braille_server/daemon.py
+    - server/braille_server/app.py
+    - server/braille_server/state.py
+    - server/tests/test_daemon.py
+    - server/tests/test_app.py
+    - PROTOCOL.md
+history:
+    - at: 2026-06-10T01:13:58.892711754-03:00
+      commit: fce80cf
+      change:
+        - created
+      editor: 1c87fb18-8f4f-4cc9-b226-95168bac86e5
+---
+# Host-side "who is connected" diagnostic (operator visibility)
+
+## Problem
+The server tracks the active instance's identity (`servername` + `cwd`) in
+`ActiveInstance` (`server/braille_server/state.py`), but never exposes it to the host
+operator:
+- `GET /health` returns only `{"ok":true,"active":<bool>}`.
+- `GET /tools` returns only `{"connected":<bool>,"tools":[...]}`.
+- `handle_register` logs nothing.
+
+So a person on the host cannot easily answer "which NeoVim instance / project is Braille
+currently driving?" without calling `get_state` (which only reveals `root`).
+
+## Important constraint (security)
+Do NOT expose instance identity (`servername` socket path, `cwd`) over the VM-facing
+endpoints (`/tools`, `/call`). Invariant #3 (PROTOCOL.md §1, §7) says Claude must never see
+socket/instance IDs — that's the "no socket discovery" boundary. This diagnostic is for the
+HOST OPERATOR only.
+
+## Goal
+Give the host operator a way to see the active instance identity, via mechanisms that are
+NOT reachable/meaningful from the VM:
+1. **`braille-server --status` subcommand** (primary): a short-lived CLI invocation that
+   queries the already-running daemon and prints the active instance `{servername, cwd}`,
+   idle seconds, and whether the socket is currently reachable. Since the daemon holds the
+   state in-process, `--status` needs to ask it. Implement via a localhost-only admin
+   query — EITHER:
+   - add a `GET /status` endpoint that returns identity but bind/guard it so it is only
+     served to loopback (the VM reaches the server via the host gateway IP, not loopback,
+     so loopback-only is a natural operator/VM split — VERIFY this assumption for the
+     deployment and document it); OR
+   - have the daemon write its current `ActiveInstance` to a file under the cache dir
+     (`~/.cache/braille/`, see `_cache_dir()` in `daemon.py`) on each register/clear, and
+     have `--status` read that file (no new network surface at all — preferred if the
+     loopback split can't be guaranteed).
+2. **Register log line** (secondary, cheap): add an `INFO` log in `handle_register`
+   (`app.py`) like `logger.info("registered instance servername=%s cwd=%s (previous=%s)", ...)`.
+   The daemon already logs to `~/.cache/braille/braille-server.log` (see `setup_logging`).
+   Also log on deregister/clear.
+
+Pick the `--status` mechanism that does NOT widen the VM-visible attack surface; justify
+the choice in the completion summary. The file-based approach is the safest default.
+
+## Changes
+- `server/braille_server/daemon.py`: add `--status` handling in `parse_args`/`main`
+  (print + exit 0). If file-based: write the state file on register/clear (may need a hook
+  from `state.py`/`app.py`).
+- `server/braille_server/state.py`: if file-based, add a callback or expose data for the
+  writer; `ActiveInstance.registered_at` is already wall-clock for display.
+- `server/braille_server/app.py`: add the register/deregister INFO logs; if endpoint-based,
+  add the loopback-guarded `/status` handler (and update PROTOCOL.md to mark it
+  host/loopback-only, explicitly NOT part of the VM contract).
+
+## Acceptance criteria
+- With an instance registered, `braille-server --status` prints its `servername`, `cwd`,
+  idle seconds, and live/dead socket status; with none registered it says so. Exit 0.
+- The identity is NOT obtainable from `/tools` or `/call` (VM-facing) — unchanged.
+- A register produces an INFO log line containing `servername` + `cwd` in
+  `~/.cache/braille/braille-server.log`.
+- `server/tests/test_daemon.py` / `test_app.py` updated for the new behavior.
+
+## Test
+`cd server && uv run pytest`. Plus a manual check: register an instance, run
+`braille-server --status`, confirm output.
