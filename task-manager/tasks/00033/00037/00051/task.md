@@ -2,7 +2,7 @@
 id: "00051"
 title: 'Review: PROTOCOL.md §1 + §5.2 still say ''pynvim'' after the §2 cutover edit'
 description: 'PROTOCOL.md is internally inconsistent re: the host<->nvim hop after 00049'
-state: in-progress
+state: done
 priority: 0
 parent: "00037"
 files:
@@ -23,6 +23,12 @@ history:
       change:
         - claimed
       editor: e71170b4-81ec-4bb2-b7a9-627953e28eee
+    - at: 2026-06-10T13:42:48.716065475-03:00
+      commit: 45fbc84
+      change:
+        - state:done
+      editor: e71170b4-81ec-4bb2-b7a9-627953e28eee
+completion-summary: 'Reconciled the two stale ''pynvim'' mentions PROTOCOL.md still carried after the §2/§10 cutover (00049), per the task''s pre-approved suggested change. §1 (Topology, braille-server bullet): ''via pynvim'' -> ''via its own msgpack-RPC connector (internal/nvimrpc)'', kept ''exec_lua''. §5.2: lead-in ''The server calls these via pynvim exec_lua:'' -> ''...through its own msgpack-RPC connector (internal/nvimrpc), which issues nvim_exec_lua''; relabeled the snippet as illustrative and replaced the fictional pynvim python with the real Go connector call (client.ExecLua(servername, ...)) to match internal/nvimrpc/client.go:65-66. Verified against code: nvimrpc exposes ExecLua and calls method ''nvim_exec_lua'' (rpc.go:22). DIVERGENCE from the task''s two options (drop OR relabel python): chose to relabel AND rewrite the snippet to the accurate Go form rather than keep dead python pseudocode. No wire shapes touched — diff is exactly two hunks; §4/§5.1/§6/§7 and the Lua contract block byte-for-byte unchanged. grep -i pynvim PROTOCOL.md now returns nothing; host<->nvim hop is consistent across §1/§2/§5.2/§10.'
 ---
 Cutover task 00049 was scoped (by its own acceptance criteria) to edit ONLY PROTOCOL.md §2 (host<->nvim wording) and §10 (repo layout), keeping the VM-facing contract §4/§5/§6/§7 byte-for-byte identical. That was followed exactly.
 
