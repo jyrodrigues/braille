@@ -1,0 +1,31 @@
+---
+id: "00050"
+title: Rewrite TESTING.md runbook for the Go build (drop uv/pynvim/test-e2e.sh)
+description: TESTING.md is stale after the Python->Go cutover (00049)
+state: ready
+priority: 1
+parent: "00037"
+files:
+    - TESTING.md
+history:
+    - at: 2026-06-10T05:32:25.788270925-03:00
+      commit: c4042eb
+      change:
+        - created
+      editor: f754b059-e3a9-4c88-8df2-f89946234f36
+---
+The Python->Go cutover (00049) deleted server/ + mcp/ (Python) and the dead Python e2e harness (test/e2e.sh + test/fake_mcp_client.py). TESTING.md still documents the Python world and now references removed paths/tools.
+
+## What is stale in TESTING.md
+- Install via 'cd server && uv sync' / 'uv tool install .' and 'cd mcp && uv sync' — no uv/Python anymore.
+- The data-flow line and component table say 'pynvim' (host<->nvim is now our own msgpack-RPC connector, internal/nvimrpc).
+- The automated harness section points at test/e2e.sh + fake_mcp_client.py — both deleted.
+- '$REPO/server/.venv/bin/braille-server' and 'mcp/.venv/bin/python' style paths.
+
+## What to change
+- Build/install: 'make install' (or 'go install ./cmd/...') puts braille-server (host) + braille-mcp (VM) on PATH; binary names unchanged so the plugin's server_cmd default still works.
+- Automated coverage: 'go test ./...' is the harness now — call out the live-nvim integration test (internal/server/integration_test.go) and the full VM<->host shim test (internal/shim/integration_test.go), both headless on 127.0.0.1.
+- Manual VM<->host runbook + failure drills: keep the contract-level behavior (every error/warning code) but describe the Go binaries; host<->nvim is the own connector, not pynvim.
+- Keep the wire contract references (PROTOCOL.md) intact; only implementation/runbook facts change.
+
+Acceptance: 'grep -niE "pynvim|uv sync|uv tool|fake_mcp_client|test/e2e\.sh|\.venv" TESTING.md' returns nothing; the documented build + automated-test commands actually work from a clean checkout.
