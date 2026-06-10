@@ -205,9 +205,9 @@ after each action.
 | `get_state` | *(none)*                                          | Orientation snapshot. **Always enabled** (`lockable=false`) — cannot be turned off.        | —                |
 | `open`      | `path` (req), `reload`=true                        | Open/focus a root-relative file in the current window. Clean buffer re-read from disk; a dirty one is shown as-is, never overwritten. | `path_escape` |
 | `goto`      | `line_start` (req), `path`, `line_end`, `reload`=true | Open (or stay), move the cursor to `line_start`, scroll it ~10 lines from the top.       | `selection_exceeds_window`; `path_escape` |
-| `highlight` | `blocks` (req: `[{start,end},…]`), `path`         | **Temporary** flash of one or more ranges, auto-clearing after ~1.5s. Does not move the cursor. | `path_escape` |
+| `highlight` | `blocks` (req: `[{start,end},…]`), `path`         | **Persistent** highlight of one or more ranges via extmarks; no auto-clear timer. Does not move the cursor. Cleared by `clear`, the next `highlight`/`select`, or `<C-l>`. | `path_escape` |
 | `select`    | `blocks` (req), `path`                            | **Persistent** highlight via extmarks; cursor moves to the top of the top-most block. Cleared by `clear`, the next `select`, or `<C-l>`. | `selection_exceeds_window`; `path_escape` |
-| `clear`     | *(none)*                                          | Clear all persistent `select` highlights (leaves an in-flight flash alone).                | —                |
+| `clear`     | *(none)*                                          | Clear all persistent braille highlights (the `BrailleSelect` extmarks set by `highlight`/`select`). | —                |
 | `reload`    | `path`, `force`=false                              | Re-read a buffer from disk. The **only** tool that raises `edit_conflict`: a dirty buffer is refused (with a diff) unless `force=true`. | `edit_conflict`; `path_escape` |
 
 **Cross-cutting errors** any call can surface (from the transport, not a specific tool):
