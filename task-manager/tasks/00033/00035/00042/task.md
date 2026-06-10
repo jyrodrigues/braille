@@ -1,7 +1,7 @@
 ---
 id: "00042"
 title: 'braille-server: daemon lifecycle — flags, pidfile, idle-watch, signals, main (internal/server/daemon.go)'
-state: ready
+state: in-progress
 priority: 1
 parent: "00035"
 blocked-by:
@@ -21,6 +21,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T04:41:01.296749544-03:00
+      commit: cc1e26c
+      change:
+        - claimed
+      editor: 64105f7d-ed04-4fe0-bcb7-597e7257e31e
 ---
 Port the lifecycle half of `server/braille_server/daemon.py` to Go and wire
 `cmd/braille-server/main.go`. Read the source + `task-manager/tasks/00021/00030/
