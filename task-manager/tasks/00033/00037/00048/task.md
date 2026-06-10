@@ -1,7 +1,7 @@
 ---
 id: "00048"
 title: 'Single-binary distribution: replace pyproject/uv with Go build + install docs'
-state: ready
+state: in-progress
 priority: 1
 parent: "00037"
 blocked-by:
@@ -23,6 +23,11 @@ history:
       change:
         - created
       editor: ff38ed9a-a22a-401d-88da-2e44ca7caa56
+    - at: 2026-06-10T05:11:57.117433488-03:00
+      commit: 2f655c3
+      change:
+        - claimed
+      editor: 9644558d-9acb-4bba-aa36-6122a6446971
 ---
 Replace the two Python packages' `pyproject.toml` + `uv.lock` distribution with a single Go
 module producing two static binaries. Depends on the full server (S4/00043) and shim
