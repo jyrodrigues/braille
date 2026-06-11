@@ -75,6 +75,10 @@ Architecture rationale and invariants live in
 Three pieces in two places. The full runbook (with failure drills) is
 **[TESTING.md](TESTING.md)**; this is the short path.
 
+**Prerequisites:** the **Go toolchain** (≥ 1.25, per `go.mod`) on both host and VM to build
+the binaries; **[`just`](https://github.com/casey/just)** for the build recipes (or use
+`go install ./cmd/...` directly); and **NeoVim 0.9.5+** on the host. No `uv`, no Python.
+
 ### 1. Host — install the plugin and make the daemon runnable
 
 Point your plugin manager at the repo's `plugin/` subdirectory and call `setup{}`. With
