@@ -6,8 +6,9 @@
 #   braille-mcp     — runs inside the VM next to Claude (registered as the MCP command)
 #
 # See README.md for where each binary must live. Recipes:
+#   (default) list the available recipes
 #   build    compile both binaries into ./bin
-#   install  compile both into the Go bin dir (or PREFIX/bin)
+#   install  build, then copy both into the Go bin dir (or PREFIX/bin)
 #   test     go test ./...
 #   vet      go vet ./...
 #   fmt      gofmt -w the tree
@@ -27,14 +28,19 @@ export CGO_ENABLED := "0"
 version := env_var_or_default("VERSION", `git describe --tags --always --dirty 2>/dev/null || echo dev`)
 ldflags := env_var_or_default("LDFLAGS", "-s -w -X main.version=" + version)
 
+# Running `just` with no recipe lists what's available.
+_default:
+    @just --list
+
 build:
     @mkdir -p bin
     {{go}} build {{goflags}} -ldflags "{{ldflags}}" -o bin/ ./cmd/...
 
 # Install destination: PREFIX/bin when PREFIX is set, else the Go bin directory
 # ($GOBIN, falling back to `$(go env GOPATH)/bin`). Override BINDIR to relocate.
+# Depends on `build`, then copies the freshly-built binaries from ./bin.
 
-install:
+install: build
     #!/usr/bin/env bash
     set -euo pipefail
     bindir="${BINDIR:-}"
@@ -47,7 +53,7 @@ install:
         fi
     fi
     mkdir -p "$bindir"
-    {{go}} build {{goflags}} -ldflags "{{ldflags}}" -o "$bindir/" ./cmd/...
+    cp bin/braille-server bin/braille-mcp "$bindir/"
     echo "installed braille-server, braille-mcp -> $bindir"
 
 test:
