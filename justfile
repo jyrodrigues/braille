@@ -32,6 +32,7 @@ ldflags := env_var_or_default("LDFLAGS", "-s -w -X main.version=" + version)
 _default:
     @just --list
 
+# Compile both static binaries (braille-server, braille-mcp) into ./bin.
 build:
     @mkdir -p bin
     {{go}} build {{goflags}} -ldflags "{{ldflags}}" -o bin/ ./cmd/...
@@ -40,6 +41,7 @@ build:
 # ($GOBIN, falling back to `$(go env GOPATH)/bin`). Override BINDIR to relocate.
 # Depends on `build`, then copies the freshly-built binaries from ./bin.
 
+# Build, then copy both binaries into the Go bin dir (or PREFIX/bin).
 install: build
     #!/usr/bin/env bash
     set -euo pipefail
@@ -56,14 +58,18 @@ install: build
     cp bin/braille-server bin/braille-mcp "$bindir/"
     echo "installed braille-server, braille-mcp -> $bindir"
 
+# Run the full Go test suite (go test ./...).
 test:
     {{go}} test ./...
 
+# Report suspicious constructs with go vet across the module.
 vet:
     {{go}} vet ./...
 
+# Format the whole tree in place with gofmt.
 fmt:
     gofmt -l -w .
 
+# Remove the ./bin build output.
 clean:
     rm -rf bin
