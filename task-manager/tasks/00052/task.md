@@ -1,7 +1,7 @@
 ---
 id: "00052"
 title: Migrate build tooling from Makefile to justfile
-state: in-progress
+state: done
 priority: 1
 parent: "00000"
 domains:
@@ -24,6 +24,12 @@ history:
       change:
         - claimed
       editor: 4ada2e3e-6e66-40ed-ace4-b5409085bbce
+    - at: 2026-06-11T02:50:03.423936601-03:00
+      commit: 14416fd
+      change:
+        - state:done
+      editor: 4ada2e3e-6e66-40ed-ace4-b5409085bbce
+completion-summary: 'Migrated build tooling from Makefile to justfile. Created ./justfile with recipes build/install/test/vet/fmt/clean, preserving CGO_ENABLED=0 static builds, version stamping via git describe, and PREFIX/BINDIR/GOBIN install-dir resolution. Deleted the Makefile. Updated all build-tool references (make -> just) in README.md, TESTING.md, PROTOCOL.md, .goreleaser.yaml, and the braille-architecture domain knowledge (kept the English ''make braille-server runnable'' heading that plugin/README.md anchors to). Diverged from the original task body per owner request during the session: (1) bare ''just'' lists recipes via a private _default recipe; (2) ''install'' now depends on ''build'' and copies the freshly-built binaries from ./bin instead of recompiling; (3) each recipe carries a doc comment so ''just --list'' shows a one-line explanation per command. Verified all six recipes run green and install honors PREFIX. No CI workflows exist to update.'
 ---
 Replace the root Makefile with a justfile and adopt 'just' as the build tool going forward. 'just' v1.51 is already installed at /usr/local/bin/just.
 
