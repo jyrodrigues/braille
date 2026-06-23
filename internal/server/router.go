@@ -94,8 +94,21 @@ func (r *Router) handler() http.Handler {
 
 // handleHealth answers GET /health: liveness. `active` reflects only the slot and
 // never touches nvim (PROTOCOL.md §4.1).
+//
+// service+role are the supervision IDENTITY block (W10): talk-to-me's
+// supervise.VerifyIdentity reads the "service" field to ADOPT a process already
+// serving this port instead of fail-loud'ing on an unrecognized server. Without
+// it the One Assistant umbrella classified a healthy, user-run braille-server as
+// a port CONFLICT (the opposite of the D16/D18 "adopt user-run backends"
+// posture). Advertising {"service":"braille"} makes the umbrella adopt the real
+// daemon end-to-end. role is cosmetic (the conflict message), not matched on.
 func (r *Router) handleHealth(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "active": r.state.Active() != nil})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"active":  r.state.Active() != nil,
+		"service": "braille",
+		"role":    "editor-driver",
+	})
 }
 
 // handleRegister answers POST /register {servername, cwd}: become the sole active

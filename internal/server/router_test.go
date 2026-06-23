@@ -136,6 +136,15 @@ func TestHealthInactiveThenActive(t *testing.T) {
 	if status != 200 || body["ok"] != true || body["active"] != false {
 		t.Fatalf("inactive health: got status=%d body=%v", status, body)
 	}
+	// W10 supervision IDENTITY block: One Assistant's umbrella runs talk-to-me's
+	// supervise.VerifyIdentity, which reads the "service" field off /health to
+	// ADOPT a user-run braille-server instead of fail-loud'ing on it as a port
+	// conflict (the D16/D18 "adopt user-run backends" posture). Assert it directly
+	// so the cross-repo adopt claim stays reproducible from a clean checkout; role
+	// is cosmetic (the conflict message) but pinned alongside it.
+	if body["service"] != "braille" || body["role"] != "editor-driver" {
+		t.Fatalf("health identity block: got service=%v role=%v, want braille/editor-driver", body["service"], body["role"])
+	}
 	state.Register("/run/nvim.1.0", "/proj")
 	status, body = do(r.handleHealth, newReq("GET", "/health", ""))
 	if status != 200 || body["ok"] != true || body["active"] != true {
